@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Home 3D at dusk</title>
+  <style>@media (max-width:31px){#scene{display:none}#small{display:inline}}</style>
+  <defs>
+    <clipPath id="tile"><rect width="128" height="128" rx="29"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#3c3079"/><stop offset=".27" stop-color="#ff5f80"/>
+      <stop offset=".48" stop-color="#ffae52"/><stop offset="1" stop-color="#ffe694"/>
+    </linearGradient>
+    <radialGradient id="halo"><stop stop-color="#fff39b"/><stop offset="1" stop-color="#ff9d32" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glow" x2=".2" y2="1">
+      <stop stop-color="#fffdda"/><stop offset=".48" stop-color="#ffdc71"/><stop offset="1" stop-color="#ff773a"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#ff9721" stop-opacity=".62"/><stop offset="1" stop-color="#ff5837" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cedar" x2="0" y2="1">
+      <stop stop-color="#312548"/><stop offset="1" stop-color="#a04c5b"/>
+    </linearGradient>
+    <linearGradient id="roof" x2=".4" y2="1">
+      <stop stop-color="#7b5686"/><stop offset="1" stop-color="#302b56"/>
+    </linearGradient>
+    <linearGradient id="grass" x2=".2" y2="1">
+      <stop stop-color="#178680"/><stop offset="1" stop-color="#092035"/>
+    </linearGradient>
+    <linearGradient id="drive" x2="0" y2="1">
+      <stop stop-color="#ffb86e"/><stop offset=".44" stop-color="#fe8168"/><stop offset="1" stop-color="#b35989"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+    <circle cx="94" cy="39" r="53" fill="url(#halo)"/>
+    <circle cx="94" cy="39" r="19" fill="#fff4b1"/>
+    <g id="small" display="none">
+      <path fill="#0e263c" d="M0 48 40 16 80 48l48 16v64H0z"/>
+      <path fill="#8d4159" d="M8 48h56v48H8z"/>
+      <path fill="#222042" d="M0 72h64v24H0zm62-1 17-23h28l21 23z"/>
+      <path fill="url(#glow)" d="M16 56h16v8H16zm24 0h16v8H40zM8 80h24v8H8zm32-8h16v24H40zM72 80h16v8H72zm24 0h16v8H96z"/>
+      <path fill="url(#grass)" d="M0 96h128v32H0z"/>
+      <path fill="url(#drive)" d="M72 96h40c-9 17-39 13-47 32H16c18-17 56-22 56-32"/>
+    </g>
+    <g id="scene">
+      <path fill="#ffb476" d="M98 38l30-3v3zm-35 1 24 3H63z"/>
+      <path fill="#fff4ce" d="M24 9q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6"/>
+      <circle fill="#ffead9" cx="64" cy="13" r="1.25"/>
+      <path fill="#633156" d="M0 59q7-20 23-9l65 20q-2-22 17-20 3-10 12-7l11-9v60H0z"/>
+      <path fill="#14213c" d="m111 62 7-13-4 1 6-11-3 1 6-16 7 20v56h-19z"/>
+      <path fill="url(#grass)" d="M0 84h128v44H0z"/>
+      <path fill="#111c39" d="M12 47l57-4 15 4v45H12z"/>
+      <path fill="url(#cedar)" d="M12 49l54-4v23H12z"/>
+      <path fill="#ed7656" d="M66 46l16-6v26H66z"/>
+      <path fill="#172340" d="M30 36V17h9v19z"/>
+      <path fill="#d25458" d="M37 17h3v15h-3z"/>
+      <path fill="url(#roof)" d="M4 48l39-25 20 2 23 18-16 3z"/>
+      <path fill="#181e40" d="M4 48l39-25 27 23-1 4-65 3z"/>
+      <path fill="#fca36c" d="M43 23l20 2 23 18-24-15z"/>
+      <path fill="#121f39" d="M19 49l51-3 16-3-16 7-51 2z"/>
+      <ellipse fill="url(#light)" cx="40" cy="61" rx="28" ry="11"/>
+      <ellipse fill="url(#light)" cx="27" cy="81" rx="22" ry="14"/>
+      <path fill="url(#glow)" d="M25 55h12v10H25zm21-1h13v11H46zM16 73h21v14H16z"/>
+      <path fill="#371e3b" d="M25 72h2v16h-2z"/>
+      <circle fill="url(#light)" cx="51" cy="76" r="17"/>
+      <path fill="#b92f48" d="M43 71h17v21H43z"/>
+      <path fill="url(#glow)" d="M45 73h5.5v11H45zm7.5 0H58v11h-5.5z"/>
+      <path fill="#272040" d="M63 65h52l13-6v32l-15 3H63z"/>
+      <path fill="url(#roof)" d="M60 65l19-18 35 3 14 12-15 5z"/>
+      <path fill="#ff9963" d="M60 65l19-18 35 3-33 1z"/>
+      <path fill="#151e3d" d="M59 65h55l14-4v5l-14 5H59z"/>
+      <path fill="url(#cedar)" d="M70 75h18v18H70zm22 0h18v18H92z"/>
+      <path fill="url(#glow)" d="M71 76h16v5H71zm22 0h16v5H93z"/>
+      <path fill="#20213f" d="M78 76h2v5h-2zm22 0h2v5h-2z"/>
+      <path fill="none" stroke="#271d3a" opacity=".55" stroke-width=".85" d="M70 84h18m4 0h18m-40 4h18m4 0h18"/>
+      <path stroke="#ffc594" d="M18 49.5L70 46m-9 19.5h53"/>
+      <path stroke="#49243e" opacity=".68" stroke-width="1.2" d="M25 59h12m9-1h13M16 78h21"/>
+      <path stroke="#601e37" d="M51.5 71v21"/>
+      <circle cx="49" cy="86" r=".9" fill="#ffcd76"/>
+      <circle cx="54" cy="86" r=".9" fill="#ffcd76"/>
+      <path fill="url(#drive)" d="M70 92h40c-9 22-45 12-51 36H13c20-24 57-24 57-36"/>
+      <path fill="#ffd28c" d="M70 92H41v3h27c-4 7-36 10-51 29 15-14 53-17 63-32"/>
+      <path fill="#083650" d="M0 90V24q14 2 14 16c12 0 13 15 8 19 2 10-5 13-10 13l2 18z"/>
+      <path fill="#0b6268" d="M0 23q15 0 14 16 16 3 8 20Q17 46 0 56zm0 72c2-10 11-17 17-10q5-5 11 0 12-3 13 10zm59 0c-1-14 14-12 14 0z"/>
+      <path fill="#167472" d="M106 95q0-10 9-11 1-9 13-13v16z"/>
+      <path fill="#101e39" d="M0 89q11-7 19 2 11-6 17 2 6 0 10 4Q18 96 0 104zm107 6q0-9 10-10 0-9 11-12v30q-9-7-21-8"/>
+    </g>
+  </g>
+</svg>
