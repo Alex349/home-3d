@@ -82,9 +82,9 @@ function furnishDining({T,g,box,cylinder,pipe,fabric,arrange,materials:m,state,d
 
 const hostingLayouts={
   social:{
-    name:'Conversation',
+    name:'Conversation',lounge:true,
     sofa:[[20.74,3.67,9.22],[13.43,2.04,5.6]],entry:[[5.46,4.81,12.23],[17.88,2.68,6.87]],
-    action:'Across the sofas',view:[[14.64,4.79,14.55],[15.36,2.02,5.6]]
+    action:'Across the room',view:[[11.6,3.52,5.08],[20.7,1.84,10.02]]
   },
   board:{
     name:'Catan night',
@@ -102,7 +102,7 @@ const hostingLayouts={
     action:'Look down the table',view:[[6.22,4.22,7.21],[12.6,2.29,7.21]]
   },
   fireside:{
-    name:'Fireside',
+    name:'Fireside',lounge:true,
     sofa:[[20.74,3.67,9.22],[13.53,2.11,4.35]],
     action:'From the Eames chair',view:[[13.34,3.47,2.89],[19.56,2.41,8.34]]
   }
@@ -190,7 +190,7 @@ function dartLane({T,group,m,box,cylinder,light,photoMaps}){
   box(x,z-1.33,line-x,2.66,.018,'felt',.047);
   for(const side of [-1,1])box(x,z+side*1.28-.025,line-x,.05,.006,'book',.066);
   box(line-.085,z-1.54,.085,3.08,.049,'brass',.045).name='Throw line';
-  for(const i of [-1,1])box(line-.31,z+i*1.36-.044,.33,.088,.012,'walnut',.053);
+  for(const i of [-1,1])box(line-.31,z+i*1.38-.044,.33,.088,.012,'walnut',.053);
   box(4.79,z-1.32,.3,2.64,.095,'foundry',y+1.88);
   box(4.9,z-1.23,.165,2.46,.025,'shade',y+1.852);
   light(5.57,y+.86,z,0xffecce,2.06,3.85);

@@ -9,6 +9,53 @@
 <title>Home 3D · Guest</title>
 <link rel="icon" href="assets/hearth.svg?v=3" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="assets/base.css">
+<style>
+  #home-model{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*.75);color:var(--foreground)}
+  #home-model #hm-display{display:grid;gap:inherit;padding-inline:11px}
+  #home-model #hm-erv-tools{display:grid;gap:calc(var(--font-size-base)*.45);min-width:0}
+  #home-model #hm-duct-tools{display:grid;justify-items:start;gap:calc(var(--font-size-base)*.45)}
+  #home-model .hm-key{display:inline-grid;place-items:center;min-width:1.35em;line-height:1.35;border-radius:50%;background:var(--route);color:var(--route-ink);font-weight:500}
+  #home-model #hm-duct-key .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--route) 14%,var(--background));border-color:var(--route);color:var(--foreground)}
+  #home-model #hm-duct-key .btn[aria-pressed="true"] .hm-key{outline:1px solid var(--foreground);outline-offset:1px}
+  @media(max-width:480px){
+    #home-model.hm-routing .hm-stage{height:320px}
+  }
+  #home-model #hm-duct-labels{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+  #home-model #hm-duct-labels text{fill:var(--foreground);dominant-baseline:central;font-weight:500}
+  #home-model [hidden]{display:none!important}
+  #home-model #hm-furniture-tools,#home-model #hm-item-editor{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*.5)}
+  #home-model .hm-stage{position:relative;height:500px;overflow:hidden;touch-action:none}
+  #home-model #hm-erv-guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #home-model #hm-erv-guides path{stroke:var(--foreground);stroke-width:1.4;fill:none;filter:drop-shadow(0 0 1px var(--background))}
+  #home-model #hm-erv-guides text{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round;fill:var(--foreground);text-anchor:middle;dominant-baseline:central;font-weight:500}
+  #home-model canvas{display:block;width:100%;height:100%;cursor:grab}
+  #home-model canvas:active{cursor:grabbing}
+  #home-model #hm-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  #home-model canvas[data-drag="true"]{cursor:move}
+  #home-model .hm-label{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font-weight:500;color:var(--foreground);text-shadow:0 0 4px var(--background),0 0 8px var(--background);pointer-events:none}
+  #home-model .hm-label span{display:block;font-weight:400}
+  #home-model #hm-loading{position:absolute;inset:45% 0 auto;text-align:center}
+  @media(max-width:480px){#home-model .hm-stage{height:390px}}
+</style>
+<link rel="stylesheet" href="desktop.css">
+<link rel="stylesheet" href="planner.css">
+<link rel="stylesheet" href="mobile.css">
+<script defer src="assets/three.min.js"></script>
+<script defer src="assets/materials.js"></script>
+<script defer src="flooring.js"></script>
+<script defer src="finishes.js"></script>
+<script defer src="studio.js"></script>
+<script defer src="desktop.js"></script>
+<script defer src="living.js"></script>
+<script defer src="hosting.js"></script>
+<script defer src="current-rooms.js"></script>
+<script defer src="attic.js"></script>
+<script defer src="outdoors.js"></script>
+<script defer src="guides.js"></script>
+<script defer src="step-diagrams.js"></script>
+<script defer src="model.js"></script>
+<script defer src="upgrades.js"></script>
+<script defer src="planner.js"></script>
 </head>
 <body>
 <div id="home-model">
@@ -19,7 +66,7 @@
     <button id="hm-model-tab" role="tab" aria-selected="true" aria-controls="hm-model-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg>3D view</button>
     <button id="hm-renovate" role="tab" aria-selected="false" tabindex="-1" aria-controls="hm-planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 4m-4 8 1.5 1.5L7 10m-4 8 1.5 1.5L7 16"/></svg>Renovations</button>
     </div>
-    <button type="button" id="hm-sheet-size" aria-label="Expand controls" aria-expanded="false" aria-controls="hm-panel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button type="button" id="hm-sheet-size" aria-label="Hide controls" aria-expanded="true" aria-controls="hm-panel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
   </header>
   <article id="hm-planner" role="tabpanel" aria-labelledby="hm-renovate" hidden>
     <nav aria-label="Renovation planner">
@@ -31,14 +78,17 @@
     <footer id="hm-plan-save" role="status"></footer>
   </article>
   <article id="hm-model-panel" role="tabpanel" aria-labelledby="hm-model-tab">
-  <small class="guest-mode">Guest preview · Changes reset on refresh</small>
   <section class="locations">
   <div class="viz-controls">
     <select id="hm-visit" hidden aria-label="Model location"><option value="house">Whole house</option></select>
     <div id="hm-finder">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <input type="text" id="hm-search" role="combobox" autocomplete="off" spellcheck="false" aria-label="Find a room or level" placeholder="Search rooms and levels" aria-expanded="false" aria-controls="hm-places" aria-autocomplete="list">
-      <button type="button" id="hm-browse" aria-label="Browse rooms and levels" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+      <button type="button" class="place-step" id="hm-previous-place" aria-label="Previous location" title="Previous location"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5"/></svg></button>
+      <div class="place-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="text" id="hm-search" role="combobox" autocomplete="off" spellcheck="false" aria-label="Find a room or level" placeholder="Search rooms and levels" aria-expanded="false" aria-controls="hm-places" aria-autocomplete="list">
+        <button type="button" id="hm-browse" aria-label="Browse rooms and levels" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+      </div>
+      <button type="button" class="place-step" id="hm-next-place" aria-label="Next location" title="Next location"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg></button>
       <div id="hm-places" role="listbox" aria-label="Rooms and levels" hidden></div>
     </div>
     <label class="form-check site-switch"><input class="form-check-input" id="hm-outdoors" type="checkbox" aria-controls="hm-stage"><span class="form-check-label">Show outdoors</span></label>
@@ -120,6 +170,28 @@
         <button class="btn" id="hm-game-fireside">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a8 8 0 0 1-8-8c0-3 1-5 3-7 0 2 1 3 2 3 2-2 3-5 2-9 5 3 9 8 9 13a8 8 0 0 1-8 8Z"/><path d="M12 22a3.5 3.5 0 0 1-3.5-3.5c0-2 2-3 3.5-6.5 1.5 3.5 3.5 4.5 3.5 6.5A3.5 3.5 0 0 1 12 22Z"/></svg>
           Fireside · Eames chair &amp; ottoman
+        </button>
+      </div>
+      <div id="hm-lounge-chairs" role="group" aria-label="Chairs alongside the Eames">
+        <button type="button" class="btn" id="hm-chair-togo" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 52 32">
+            <path fill="#dc814b" stroke="#914124" d="M5 27Q2 22 7 19L10 13Q9 10 12 8L14 4Q23 1 36 4Q41 6 40 11L43 16L42 19Q49 20 47 27Q26 32 5 27Z"/>
+            <path fill="none" stroke="#964525" stroke-linecap="round" d="M12 9Q25 12 39 9M10 14Q25 17 42 14M7 19Q24 23 43 19M5 23Q21 26 46 23M20 4L18 20M33 4L35 20"/>
+          </svg>Togo
+        </button>
+        <button type="button" class="btn" id="hm-chair-soriana" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 52 32">
+            <path fill="#89a394" stroke="#405d51" d="M10 27Q5 26 6 17L8 10Q9 4 15 4Q27 1 38 4Q43 5 44 11L46 18Q48 26 41 27Z"/>
+            <path fill="#a5bbaa" stroke="#506d5e" d="M15 17Q11 11 7 14Q3 17 8 23Q23 25 44 23Q49 16 44 14Q40 11 37 17Q25 14 15 17Z"/>
+            <path stroke="#344a44" fill="none" stroke-width="1.6" d="M10 29V26M42 29V26M6 16Q4 25 15 22H37Q48 25 46 16M26 22V28"/>
+          </svg>Soriana
+        </button>
+        <button type="button" class="btn" id="hm-chair-mamma" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 52 32">
+            <path fill="#c53b36" stroke="#942426" d="M21 4C12 -2 2 8 10 16C-2 19 4 28 12 28H31C40 28 43 18 33 16C41 7 29 -2 21 4Z"/>
+            <path fill="#e55746" stroke="#a42322" d="M9 16Q14 15 14 21Q21 19 28 21Q29 15 34 16L29 25H13Z"/>
+            <circle cx="42" cy="23" r="6.7" fill="#e24c41" stroke="#a42322"/>
+          </svg>La Mamma
         </button>
       </div>
       <div id="hm-cue-options" hidden>
@@ -246,8 +318,8 @@
     <button type="button" class="btn" id="hm-inside" aria-pressed="false" hidden>Eye level</button>
     </div>
     <button type="button" class="btn" id="hm-walk" hidden>Walk to bonus room</button>
-    <button type="button" class="btn btn-ghost" id="hm-left" aria-label="Rotate left" data-tooltip="Rotate left"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
-    <button type="button" class="btn btn-ghost" id="hm-right" aria-label="Rotate right" data-tooltip="Rotate right"><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-ghost" id="hm-left" aria-label="Rotate left" data-tooltip="Rotate left" hidden><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-ghost" id="hm-right" aria-label="Rotate right" data-tooltip="Rotate right" hidden><i data-lucide="rotate-cw" aria-hidden="true"></i></button>
     <button type="button" class="btn btn-ghost" id="hm-in" aria-label="Zoom in" data-tooltip="Zoom in"><i data-lucide="zoom-in" aria-hidden="true"></i></button>
     <button type="button" class="btn btn-ghost" id="hm-out" aria-label="Zoom out" data-tooltip="Zoom out"><i data-lucide="zoom-out" aria-hidden="true"></i></button>
 
@@ -267,53 +339,6 @@
 </main>
   <p class="sr-only" id="hm-description">Approximate architectural model from five floor plans, with typical 8-foot ceilings and a sloped bonus-room ceiling. Select Primary Suite on the bedroom level to see the bedroom, bath and dressing closet together. Arrange furniture lets you place, rotate and resize beds, nightstands and dressers. In the whole-house view, Exploded view separates the levels and reassembles them when unchecked.</p>
 </div>
-<style>
-  #home-model{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*.75);color:var(--foreground)}
-  #home-model #hm-display{display:grid;gap:inherit;padding-inline:11px}
-  #home-model #hm-erv-tools{display:grid;gap:calc(var(--font-size-base)*.45);min-width:0}
-  #home-model #hm-duct-tools{display:grid;justify-items:start;gap:calc(var(--font-size-base)*.45)}
-  #home-model .hm-key{display:inline-grid;place-items:center;min-width:1.35em;line-height:1.35;border-radius:50%;background:var(--route);color:var(--route-ink);font-weight:500}
-  #home-model #hm-duct-key .btn[aria-pressed="true"]{background:color-mix(in srgb,var(--route) 14%,var(--background));border-color:var(--route);color:var(--foreground)}
-  #home-model #hm-duct-key .btn[aria-pressed="true"] .hm-key{outline:1px solid var(--foreground);outline-offset:1px}
-  @media(max-width:480px){
-    #home-model.hm-routing .hm-stage{height:320px}
-  }
-  #home-model #hm-duct-labels{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
-  #home-model #hm-duct-labels text{fill:var(--foreground);dominant-baseline:central;font-weight:500}
-  #home-model [hidden]{display:none!important}
-  #home-model #hm-furniture-tools,#home-model #hm-item-editor{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*.5)}
-  #home-model .hm-stage{position:relative;height:500px;overflow:hidden;touch-action:none}
-  #home-model #hm-erv-guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  #home-model #hm-erv-guides path{stroke:var(--foreground);stroke-width:1.4;fill:none;filter:drop-shadow(0 0 1px var(--background))}
-  #home-model #hm-erv-guides text{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round;fill:var(--foreground);text-anchor:middle;dominant-baseline:central;font-weight:500}
-  #home-model canvas{display:block;width:100%;height:100%;cursor:grab}
-  #home-model canvas:active{cursor:grabbing}
-  #home-model #hm-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-  #home-model canvas[data-drag="true"]{cursor:move}
-  #home-model .hm-label{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font-weight:500;color:var(--foreground);text-shadow:0 0 4px var(--background),0 0 8px var(--background);pointer-events:none}
-  #home-model .hm-label span{display:block;font-weight:400}
-  #home-model #hm-loading{position:absolute;inset:45% 0 auto;text-align:center}
-  @media(max-width:480px){#home-model .hm-stage{height:390px}#home-model .hm-label:not(.hm-selected){display:none}}
-</style>
 <script type="application/json" id="hm-photo-samples">{"wood":{"color":"","roughness":0.75},"woodTrim":{"color":"","roughness":0.75},"carpet":{"color":"","roughness":0.75},"linen":{"color":"","roughness":0.75},"concrete":{"color":"","roughness":0.75},"brick":{"color":"","roughness":0.75},"blockWall":{"color":"","roughness":0.75},"cedar":{"color":"","roughness":0.75},"siding":{"color":"","roughness":0.75},"countertop":{"color":"","roughness":0.75},"tile":{"color":"","roughness":0.75},"bathFloor":{"color":"","roughness":0.75},"whiteTile":{"color":"","roughness":0.75},"pinkTile":{"color":"","roughness":0.75},"vinyl":{"color":"","roughness":0.75},"pegboard":{"color":"","roughness":0.75},"entry":{"color":"#867e73","roughness":0.75},"bathPaper":{"color":"#e1d1c4","roughness":0.75},"grayPaper":{"color":"#d6d3ca","roughness":0.75},"foyerPaper":{"color":"#d8cdbd","roughness":0.75},"primaryBorder":{"color":"#ae957b","roughness":0.75},"bathBorder":{"color":"#b99882","roughness":0.75},"paintWarm":{"color":"#cdaf8e","roughness":0.75},"paintKitchen":{"color":"#dfc8aa","roughness":0.75},"paintWhite":{"color":"#d0cfcc","roughness":0.75},"primaryPaint":{"color":"#e0d8d1","roughness":0.75},"yellowCeramic":{"color":"#e6d3af","roughness":0.75},"darkTrim":{"color":"#291b0f","roughness":0.75},"upperDoor":{"color":"#945e39","roughness":0.75},"shortDoor":{"color":"#945e39","roughness":0.75},"baseDoor":{"color":"#945e39","roughness":0.75},"drawerBank":{"color":"#945e39","roughness":0.75},"sinkBase":{"color":"#945e39","roughness":0.75},"dressingUpper":{"color":"#945e39","roughness":0.75},"dressingDrawers":{"color":"#945e39","roughness":0.75},"vanityBay":{"color":"#945e39","roughness":0.75},"rangeFront":{"color":"#65696c","roughness":0.75},"dishwasherFront":{"color":"#65696c","roughness":0.75},"hoodFront":{"color":"#65696c","roughness":0.75},"fridgeFront":{"color":"#65696c","roughness":0.75},"microwaveFront":{"color":"#65696c","roughness":0.75}}</script>
-<link rel="stylesheet" href="desktop.css">
-<link rel="stylesheet" href="planner.css">
-<link rel="stylesheet" href="mobile.css">
-<script src="assets/three.min.js"></script>
-<script src="assets/materials.js"></script>
-<script src="flooring.js"></script>
-<script src="finishes.js"></script>
-<script src="studio.js"></script>
-<script src="desktop.js"></script>
-<script src="living.js"></script>
-<script src="hosting.js"></script>
-<script src="current-rooms.js"></script>
-<script src="attic.js"></script>
-<script src="outdoors.js"></script>
-<script src="guides.js"></script>
-<script src="step-diagrams.js"></script>
-<script src="model.js"></script>
-<script src="upgrades.js"></script>
-<script src="planner.js"></script>
 </body>
 </html>

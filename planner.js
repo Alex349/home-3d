@@ -35,12 +35,13 @@
     ['fire','🔥','Corner stove','main/living',4,null,2],
     ['oak-wall','📚','Oak wall & shelving','main/living',4,null,2],
     ['kitchen','🍽️','Kitchen & bar','main/kitchen',4,null,2],
-    ['entryBench','🧥','Shoe bench & coat hooks','main/entry',4,null,2],
+    ['entryBench','🧥','Built-in entry bench','main/entry',4,null,2],
     ['entry','🚽','Entry & half bath',['main/powder','main/entry'],4,null,2],
     ['flooring','🧱','Main floor · wood-look & MCM tile',['main','main/living','main/kitchen','main/dining','main/entry','main/powder','main/laundry'],4,null,2],
     ['family','🛋️','Family room','family',4,null,2],
     ['laundry','🧺','Laundry · washer & dryer','main/laundry',4,null,2],
     ['laundry-storage','🤖','Laundry sink, cabinet & robot vacuum','main/laundry',4,null,2],
+    ['removeChute','🧰','Remove laundry chute',['main/laundry','bedrooms/primary'],4,null,2],
     ['primary','🚿','Primary bathroom','bedrooms/primary-suite',4,null,2],
     ['guest','🛁','Guest bath & upstairs doors','bedrooms/hall-bath',4,null,2],
     ['upstairs','🪵','Upstairs wood floors','bedrooms',4,null,2],
@@ -457,6 +458,7 @@
       ${r.id==='bonus'?'<a class="rp-back" href="https://prxperformance.com/products/profile-core-low-ceiling-squat-rack" target="_blank" rel="noopener">PRx CORE Low Ceiling ↗</a>':''}
       ${r.id==='bonus'&&model.state.prxBench?'<a class="rp-back" href="https://prxperformance.com/products/profile-folding-bench" target="_blank" rel="noopener">PRx Profile Flat ↗</a>':''}
       ${r.id==='entry'?'<div class="rp-chips"><button data-view="main/entry">Entry ↗</button><button data-view="main/powder">Half bath ↗</button></div>':''}
+      ${r.id==='removeChute'?'<div class="rp-chips"><button data-view="main/laundry">Laundry ↗</button><button data-view="bedrooms/primary">Primary bedroom ↗</button></div>':''}
       ${r.id==='flooring'||r.id==='upstairs'?floorScope(r.id):''}
       ${r===roof?roofScope():''}
       ${r.id==='solar'?solarScope(g):''}
@@ -866,11 +868,10 @@
     upgrades.refresh();
     if(!root.hidden&&tab==='work'&&!active)render(false);
   }).observe(by('visit'),{childList:true});
-  by('plan-save').textContent='Guest preview · Changes reset on refresh';
+
   if(location.hash==='#renovations'){if(panel.hidden)by('panel-toggle').click();toggle(true);}
   if(location.hash==='#upstairs'){
     if(panel.hidden)by('panel-toggle').click();
-    roomView('bedrooms');
     active='upstairs';toggle(true);
   }
   if(location.hash==='#flooring'){

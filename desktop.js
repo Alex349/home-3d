@@ -27,21 +27,20 @@
       e.stopPropagation();
     }
   },true);
+  const sheet=el('sheet-size'), header=sheet.parentElement;
   function togglePanel(show) {
+    const focused=document.activeElement===sheet;
     panel.hidden=!show;
-    toggle.setAttribute('aria-expanded',String(show));
+    if(show)header.append(sheet);
+    else toggle.after(sheet);
     toggle.title=show?'Hide controls':'Show controls';
-    toggle.setAttribute('aria-label',toggle.title);
+    for(const button of [toggle,sheet]){
+      button.setAttribute('aria-expanded',String(show));
+      button.setAttribute('aria-label',toggle.title);
+    }
+    if(focused)(sheet.offsetWidth?sheet:toggle).focus({preventScroll:true});
   }
-  const sheet=el('sheet-size');
-  function setExpanded(expanded){
-    sheet.setAttribute('aria-expanded',String(expanded));
-    sheet.setAttribute('aria-label',expanded?'Show model':'Expand controls');
-  }
-  sheet.onclick=()=>setExpanded(sheet.getAttribute('aria-expanded')!=='true');
-  new MutationObserver(()=>setExpanded(panel.classList.contains('rp-active')))
-    .observe(panel,{attributes:true,attributeFilter:['class']});
-  toggle.onclick=()=>togglePanel(panel.hidden);
+  sheet.onclick=toggle.onclick=()=>togglePanel(panel.hidden);
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&innerWidth<=700) togglePanel(false);
   });
@@ -54,6 +53,7 @@
     expand.setAttribute('aria-label',expand.title);
   });
   const visit=el('visit'),search=el('search'),menu=el('places'),browse=el('browse');
+  const previous=el('previous-place'),next=el('next-place');
   const yardViews=new Set(['outdoors/lot','outdoors/back','outdoors/front']);
   const parentPlaces={
     'bedrooms/closet3':'bedrooms/bedroom3','bedrooms/closet4':'bedrooms/bedroom4','bedrooms/walk-in':'bedrooms/primary-suite',
@@ -67,7 +67,7 @@
   const aliases={
     attic:'roof hvac furnace air handler ceiling vents registers ducts ductwork rafters insulation',
     'main/powder':'powder room guest bathroom half bath downstairs toilet',
-    'main/entry':'foyer front door shoe bench coat hooks','main/dining':'dining room','main':'first floor 1st floor',
+    'main/entry':'foyer front door built-in shoe bench coat hooks','main/dining':'dining room','main':'first floor 1st floor',
     'bedrooms':'second floor upstairs upper','bedrooms/bedroom3':'closet office murphy desk ps5','bedrooms/bedroom4':'office closet',
     'bedrooms/primary-suite':'master suite dressing closet wardrobe walk-in walk in',
     'bonus':'gym sewing crafts studio rack prx folding bench heavenly heat box infrared eco sauna','basement':'utility room workshop workbench mechanical furnace erv water heater',
@@ -80,7 +80,7 @@
     menu.hidden=true;search.setAttribute('aria-expanded','false');
     search.removeAttribute('aria-activedescendant');
     search.value=selectedPlace()?.text||'';
-    search.disabled=browse.disabled=visit.disabled;
+    search.disabled=browse.disabled=previous.disabled=next.disabled=visit.disabled;
   }
   function mark(index,opening=false){
     results[cursor]?.classList.remove('highlight');
@@ -91,22 +91,24 @@
       search.setAttribute('aria-activedescendant',row.id);
     }else search.removeAttribute('aria-activedescendant');
   }
+  function places(term=''){
+    const words=term.split(/\s+/);
+    return Array.from(visit.options).filter(o=>{
+      if(parentPlaces[o.value])return false;
+      const detail=o.value.startsWith('outdoors/')&&!yardViews.has(o.value);
+      if(!term)return !detail||o.selected;
+      const keywords=[o.text,aliases[o.value],detail?'':o.value.replaceAll('-',' '),detail?'':o.parentElement.label].join(' ').toLowerCase();
+      return words.every(word=>keywords.includes(word));
+    });
+  }
   function show(query=''){
-    if(menu.hidden&&sheet.offsetWidth){
-      setExpanded(true);
-      panel.scrollTop=0;
-    }
-    const term=query.trim().toLowerCase(),words=term.split(/\s+/);
+    if(menu.hidden&&sheet.offsetWidth)panel.scrollTop=0;
+    const term=query.trim().toLowerCase();
     menu.replaceChildren();results=[];cursor=-1;
     const selected=selectedPlace();
     let last='',section=menu;
-    for(const o of visit.options){
-      if(parentPlaces[o.value])continue;
+    for(const o of places(term)){
       const group=o.parentElement.label||'';
-      const detail=o.value.startsWith('outdoors/')&&!yardViews.has(o.value);
-      if(detail&&!term&&!o.selected)continue;
-      const keywords=[o.text,aliases[o.value],detail?'':o.value.replaceAll('-',' '),detail?'':group].join(' ').toLowerCase();
-      if(!words.every(word=>keywords.includes(word)))continue;
       if(last!==group){
         section=document.createElement('div');
         section.setAttribute('role','group');section.setAttribute('aria-label',group);
@@ -129,12 +131,18 @@
       mark(exact>=0?exact:prefix>=0?prefix:results.length?0:-1);
     }
   }
-  function choose(item){
-    if(!item||visit.disabled)return;
-    visit.value=item.dataset.place;
+  function choose(value){
+    if(!value||visit.disabled)return;
+    visit.value=value;
     close();search.blur();visit.dispatchEvent(new Event('change'));
-    setExpanded(false);
   }
+  function step(direction){
+    const options=places(),index=options.indexOf(selectedPlace());
+    if(index<0)return;
+    choose(options[(index+direction+options.length)%options.length].value);
+  }
+  previous.onclick=()=>step(-1);
+  next.onclick=()=>step(1);
   search.onfocus=()=>{search.select();show();};
   search.onclick=()=>{if(menu.hidden)show();if(search.value===selectedPlace()?.text)search.select();};
   search.oninput=()=>show(search.value);
@@ -148,10 +156,10 @@
   document.addEventListener('pointerdown',e=>{
     if(!menu.hidden&&!el('finder').contains(e.target))close();
   });
-  menu.onclick=e=>choose(e.target.closest('[data-place]'));
+  menu.onclick=e=>choose(e.target.closest('[data-place]')?.dataset.place);
   search.onkeydown=e=>{
     if(e.key==='Escape'){e.stopPropagation();close();search.select();return;}
-    if(e.key==='Enter'&&!menu.hidden){e.preventDefault();choose(results[cursor]||results[0]);return;}
+    if(e.key==='Enter'&&!menu.hidden){e.preventDefault();choose((results[cursor]||results[0])?.dataset.place);return;}
     if(!['ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
     if(menu.hidden)show();

@@ -11,7 +11,7 @@
   #home-model #hm-places {max-height:calc(var(--panel-height) - 134px)}
   #hm-places [role=option] {padding-block:12px}
   #home-model #hm-browse {width:44px}
-  #home-model #hm-search {padding-right:44px}
+  #home-model #hm-search {padding-right:36px}
   #home-model #hm-panel :is(input:not([type=checkbox]),select,textarea) {font-size:16px}
   #home-model #hm-panel :is(.btn,.form-select,.form-check,.up-picks button,.up-shortcuts button,.up-link,#hm-planner nav button) {min-height:44px}
   #home-model #hm-panel [hidden],#home-model .camera [hidden] {display:none!important}
@@ -61,21 +61,22 @@
     width:100%;min-height:0;flex:0 0 var(--panel-height);border:0;
     border-radius:18px 18px 0 0;box-shadow:0 -2px 14px #102d2914;z-index:2
   }
-  #home-model:has(#hm-sheet-size[aria-expanded=true]) {--panel-height:100dvh}
-  #home-model #hm-panel:has(#hm-sheet-size[aria-expanded=true]) {border-radius:0}
-  #home-model #hm-panel:has(#hm-sheet-size[aria-expanded=true]):not([hidden]) + main {display:none}
   #home-model header [role=tablist] {gap:0}
-  #home-model #hm-sheet-size {display:flex;flex:0 0 44px;align-self:center;height:44px;border:0;border-radius:9px}
+  #home-model #hm-sheet-size {display:grid;place-items:center;flex:0 0 44px;align-self:center;height:44px;border:0;border-radius:9px;padding:0}
   #hm-sheet-size[aria-expanded=true] svg {transform:rotate(180deg)}
+  #home-model .camera #hm-sheet-size {grid-area:3/3;justify-self:center;width:60px;color:var(--primary)}
+  #home-model #hm-panel[hidden] + main #hm-walk {grid-area:2/2/3/5;align-self:end;margin-bottom:6px;z-index:1}
   #home-model #hm-panel-toggle svg {transform:rotate(-90deg)}
   #home-model #hm-panel:not([hidden]) + main {padding-bottom:6px}
-  #home-model #hm-panel:has(#hm-sheet-size[aria-expanded=true]) #hm-places {max-height:calc(var(--panel-height) - 134px - env(safe-area-inset-bottom))}
-  #home-model #hm-panel:has(#hm-sheet-size[aria-expanded=true]) .locations {padding-top:12px}
+  #home-model #hm-places {max-height:calc(var(--panel-height) - 134px - env(safe-area-inset-bottom))}
+  #home-model .locations {padding-top:12px}
   #home-model .locations > .viz-controls {gap:6px}
 }
 
 @media (min-width:541px) and (max-width:740px) and (orientation:landscape) {
   #home-model #hm-panel,#home-model #hm-panel.rp-active {flex-basis:clamp(264px,45vw,312px);padding-inline:10px}
+  #home-model #hm-finder {gap:3px;margin-inline:-4px}
+  #home-model #hm-finder #hm-search:not(:focus) {font-size:14px;padding-inline:6px 32px;letter-spacing:-.25px}
   #home-model header [role=tablist] {gap:2px}
   #home-model header button {font-size:13px;gap:4px}
   #home-model #hm-planner nav {gap:4px}

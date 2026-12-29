@@ -110,6 +110,7 @@ const tileSamples=(()=>{
     c.getContext('2d').drawImage(sheet(id).canvas,22,24,size,size*c.height/c.width,0,0,c.width,c.height);
   }
   oak.onload=()=>{
+    if(!sheets.size)return;
     for(const [id,s] of sheets)if((woodFloors[id]||mainFloors[id]).color){
       paint(id,s.canvas);
       if(s.map)s.map.needsUpdate=true;

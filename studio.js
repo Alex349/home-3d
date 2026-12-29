@@ -117,7 +117,7 @@ function foldUpRack({box,pipe,base,folded}){
   pipe([barX,barY,-half],[barX,barY,half],.046,'steel').name='6 ft barbell';
   for(const side of [-1,1]){
     const disc=(from,to,r,mat)=>pipe([barX,barY,side*from],[barX,barY,side*to],r,mat);
-    disc(2.17,half,.082,'steel');
+    disc(2.17,half-.005,.082,'steel');
     disc(2.14,2.23,.139,'iron');
     disc(2.24,2.4,.741,'graphite');disc(2.4,2.416,.62,'rubber');
     disc(2.416,2.43,.49,'graphite');disc(2.43,2.46,.19,'steel');
@@ -150,8 +150,8 @@ function boxSauna({box,arrange,materials:m,floorShade,base}){
     for(let i=0;i<10;i++){
       const y=base+.12+i*row;
       board(.005,d-.105,w-.01,.105,y);
-      board(0,.11,.112,d-.22,y);
-      board(w-.112,.11,.102,d-.22,y);
+      board(0,.175,.112,d-.33,y);
+      board(w-.112,.175,.102,d-.33,y);
       board(.02,.048,door-.02,.105,y);
       if(i<3||i>=8)board(door+.01,.06,w-door-.01,.1,y);
     }
@@ -229,7 +229,7 @@ function sewingStation({box,pipe,cylinder,state,edge,floorShade,base}){
   box(11.08,3.16,.92,1.89,.154,'porcelain',2.54).name='Sewing machine';
   box(11.2,3.28,.62,.47,.012,'steel',2.694);
   box(11.145,4.44,.805,.6,.95,'porcelain',2.68);
-  box(11.19,3.24,.72,1.8,.334,'porcelain',3.34);
+  box(11.19,3.24,.72,1.79,.334,'porcelain',3.34);
   box(11.21,3.22,.67,.42,.39,'porcelain',3.068);
   box(11.18,3.235,.016,1.78,.053,'moss',3.447);
   box(11.125,4.55,.028,.389,.27,'rack',3.02);

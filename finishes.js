@@ -1,5 +1,5 @@
-function createFinishes(T,renderer,redraw,status){
-  const maps=new Map(), loader=new T.TextureLoader();
+function createFinishes(T,renderer,loader,status,scene){
+  const maps=new Map();
   const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const replaces=new Set(['wood','woodTrim','carpet','linen','tile','brick','siding','cedar','concrete','blockWall','countertop',
     'bathFloor','vinyl','whiteTile','pinkTile','pegboard']);
@@ -13,7 +13,7 @@ function createFinishes(T,renderer,redraw,status){
   function image(name,kind,width,height){
     const id=name+'_'+kind, key=[id,width,height].join('/');
     if(!maps.has(key)){
-      const texture=loader.load(finishMaps[id],redraw,undefined,()=>{
+      const texture=loader.load(finishMaps[id],undefined,undefined,()=>{
         maps.delete(key);
         status('Could not load '+name+'. Reload Home 3D to retry.');
       });
@@ -37,87 +37,32 @@ function createFinishes(T,renderer,redraw,status){
   }
   let sky;
   function daylight(){
-    if(sky)return sky;
+    if(sky)return sky.texture;
     const c=canvas(512,256),grad=c.createLinearGradient(0,0,0,256);
     for(const [p,tone] of [[0,'#f7faff'],[.37,'#c8d5e0'],[.5,'#736861'],[.67,'#918473'],[1,'#cdc4ae']])grad.addColorStop(p,tone);
     c.fillStyle=grad;c.fillRect(0,0,512,256);c.fillStyle='#fffcf3';
     for(const x of [63,260,430])for(let j=0;j<3;j++)c.fillRect(x+j*17,75,15,70);
-    sky=new T.CanvasTexture(c.canvas);sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace;
-    return sky;
-  }
-  function seededNoise(){
-    let seed=75041;
-    return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  }
-  function cedar(){
-    if(maps.has('shakes'))return maps.get('shakes');
-    const rng=seededNoise(),w=2048,h=1024,step=h/11,c=canvas(w,h);
-    c.fillStyle='#43372f';c.fillRect(0,0,w,h);
-    const rows=Array.from({length:11},()=>{
-      const boards=[];
-      for(let x=0;x<w;){
-        const size=Math.min(w-x,w-x<175?w-x:56+Math.floor(rng()*86));
-        boards.push({x,size,drop:rng()*19,tone:Math.round(112+rng()*50),seed:rng()});
-        x+=size;
-      }
-      return {boards,phase:Math.floor(rng()*230)};
-    });
-    for(let row=11;row>=0;row--){
-      const {boards,phase}=rows[row%11];
-      for(const board of boards){
-        const x=board.x-phase,y=Math.round(row*step),b=board.size-2,s=board.tone;
-        const bottom=Math.round(y+step+board.drop),rise=bottom-y;
-        const grad=c.createLinearGradient(0,0,0,rise);
-        const color=n=>'rgb('+(n+11)+','+n+','+(n-6)+')';
-        grad.addColorStop(0,color(s-64));grad.addColorStop(.38,color(s-12));
-        grad.addColorStop(.95,color(s));grad.addColorStop(1,color(s+14));
-        c.save();c.translate(x,y);
-        const slivers=Array.from({length:Math.floor(b*.83)},()=>[rng()*b,1+rng()*2,'rgba('+(rng()>.45?'58,37,25,':'239,228,219,')+(rng()*.22)+')',rise*rng()]);
-        for(const offset of x<0?[0,w]:[0]){
-          c.fillStyle='#342c29';c.fillRect(offset,0,b+2,rise+6);
-          c.fillStyle=grad;c.fillRect(offset,0,b,rise);
-          for(const [sx,thick,ink,sy] of slivers){
-            c.fillStyle=ink;c.fillRect(offset+sx,sy,thick,rise-sy);
-          }
-          c.fillStyle='#312b2799';c.fillRect(offset+board.seed*b,.77*rise,1,.23*rise);
-          c.fillStyle='#fff3dc55';c.fillRect(offset,0,1,rise);
-        }
-        c.restore();
-      }
+    const source=new T.CanvasTexture(c.canvas);
+    source.mapping=T.EquirectangularReflectionMapping;source.colorSpace=T.SRGBColorSpace;
+    const filter=new T.PMREMGenerator(renderer),planes=renderer.clippingPlanes;
+    renderer.clippingPlanes=[];
+    try{
+      sky=filter.fromEquirectangular(source);
+      return sky.texture;
+    }finally{
+      renderer.clippingPlanes=planes;
+      filter.dispose();
+      source.dispose();
     }
-    const map=repeat(new T.CanvasTexture(c.canvas),16,8,true);maps.set('shakes',map);
-    return map;
   }
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    sky?.dispose();sky=null;
+    if(scene.environment)scene.environment=daylight();
+  });
   function tileMap(name){
-    if(maps.has(name))return maps.get(name);
-    const vinyl=name==='vinyl',wall=name==='whiteTile'||name==='pinkTile';
-    const c=canvas(1024,1024),rng=seededNoise();
-    c.fillStyle=wall?'#eeeae0':vinyl?'#bab6a9':'#a59a89';c.fillRect(0,0,1024,1024);
-    for(let x=0;x<1024;x+=128)for(let y=0;y<1024;y+=128){
-      const t=Math.round((wall?205:220)+rng()*(wall?8:16));
-      c.fillStyle='rgb('+(t+6)+','+t+','+(t-(wall?6:10))+')';
-      if(vinyl)c.fillRect(x,y,127,127);
-      else{
-        const gap=wall?2:1,side=128-2*gap;
-        c.fillRect(x+gap,y+gap,side,side);
-        c.fillStyle='#fffef8';c.fillRect(x+gap,y+gap,side,1);c.fillRect(x+gap,y+gap,1,side);
-        c.fillStyle='#77645455';c.fillRect(x+gap,y+gap+side-1,side,1);c.fillRect(x+gap+side-1,y+gap,1,side);
-      }
-      if(wall)continue;
-      if(vinyl||name==='bathFloor'){
-        c.fillStyle=vinyl?'#6a5a4744':'#92714728';
-        for(let i=0;i<750;i++)c.fillRect(x+2+rng()*122,y+2+rng()*122,1+rng()*1.6,1);
-      }
-      for(let n=0;n<38;n++){
-        const a=x+20+88*rng(),b=y+20+88*rng();
-        const g=c.createRadialGradient(a,b,0,a,b,18*rng()+1);
-        g.addColorStop(0,rng()>.55?'#fff8eb32':'#9a7b5710');g.addColorStop(1,'#cfba9600');
-        c.fillStyle=g;c.fillRect(a-20,b-20,40,40);
-      }
-    }
-    const feet=name==='limestone'?18:wall?2.88:8;
-    const map=repeat(new T.CanvasTexture(c.canvas),feet,feet,true);
-    maps.set(name,map);return map;
+    if(name==='whiteTile'||name==='pinkTile')return image('whiteTile','diff',2.88,2.88);
+    const feet=name==='limestone'?18:8;
+    return image(name==='vinyl'||name==='bathFloor'?name:'tile','diff',feet,feet);
   }
   function pegboard(){
     if(maps.has('pegboard'))return maps.get('pegboard');
@@ -171,42 +116,14 @@ function createFinishes(T,renderer,redraw,status){
     }
     return maps.get(key);
   }
-  function cork(){
-    if(maps.has('cork'))return maps.get('cork');
-    const c=canvas(1536,1024),rng=seededNoise();
-    c.fillStyle='#cc9965';c.fillRect(0,0,1536,1024);
-    for(const [count,size,opacity] of [[3300,44,.08],[36000,9,.22],[118000,3,.47]]){
-      c.globalAlpha=opacity;
-      const colors=['#623619','#925324','#a66738','#ca9057','#e7b978','#ffda9e','#ffe0af'];
-      for(const shade of colors){
-        c.fillStyle=shade;
-        for(let i=0;i<count/colors.length;i++){
-          const x=rng()*1536,y=rng()*1024,w=.65+size*rng(),h=w*(.26+rng());
-          if(size===3){c.fillRect(x,y,w,h);continue;}
-          c.beginPath();c.moveTo(x,y);
-          c.lineTo(x+w*.6,y-h*rng());c.lineTo(x+w,y+.2*h);
-          c.lineTo(x+w*rng(),y+h);c.closePath();c.fill();
-        }
-      }
-    }
-    c.globalAlpha=1;
-    for(let row=0;row<6;row++)for(let col=-1;col<3;col++){
-      const x=512*col+[0,175,335][row%3],y=Math.round(row*1024/6);
-      c.fillStyle='rgba(84,41,12,'+(rng()*.085)+')';c.fillRect(x,y,512,171);
-      c.fillStyle='#774a2c88';c.fillRect(x,y,512,1);c.fillRect(x,y,1,171);
-      c.fillStyle='#ffe1a977';c.fillRect(x,y+1,512,1);c.fillRect(x+1,y,1,171);
-    }
-    const map=repeat(new T.CanvasTexture(c.canvas),9,6,true);
-    maps.set('cork',map);return map;
-  }
-  function apply(m,scene,ambient,sun,fill,photos){
+  function apply(m,ambient,sun,fill,photos){
     m.cork=m.carpet.clone();m.cork.name='cork';
     if(!photos){
       scene.environment=null;sun.color.set(0xffffff);fill.color.set(0xffffff);
       return;
     }
     scene.environment=daylight();
-    m.cork.map=cork();m.cork.bumpMap=m.cork.map;m.cork.bumpScale=.009;
+    m.cork.map=image('cork','diff',9,6);m.cork.bumpMap=m.cork.map;m.cork.bumpScale=.009;
     m.cork.color.set('#ffefdf');m.cork.roughness=.72;
     ambient.color.set('#fffcf7');ambient.groundColor.set('#e1d8cb');
     ambient.intensity=1.44;sun.color.set('#fff4e6');sun.intensity=1.42;
@@ -231,7 +148,7 @@ function createFinishes(T,renderer,redraw,status){
     m.siding.color.setRGB(5.2,4.1,3.5);
     surface(m.brick,'red_brick_03',3.48,3.12,.95,1);
     m.brick.color.setRGB(1.68,1.4,1.19);
-    m.cedar.map=cedar();m.cedar.bumpMap=m.cedar.map;m.cedar.bumpScale=.048;m.cedar.roughness=.9;
+    m.cedar.map=image('shakes','diff',16,8);m.cedar.bumpMap=m.cedar.map;m.cedar.bumpScale=.048;m.cedar.roughness=.9;
     surface(m.carpet,'poly_wool_herringbone',2.2,2.2,.72,1);
     m.carpet.color.setRGB(2.77,2.58,2.42);
     m.linen.map=image('white_stucco','diff',3,3);

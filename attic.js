@@ -51,7 +51,8 @@ const homeAttic=(()=>{
       const y=outside?base-.064:-.194;
       for(const [x,z,w,d]of [[-1.18,.1,.84,40],[23.34,.1,.84,40],[.5,40.56,22,.84],[.5,-1.33,19,.84]]){
         const along=d>w;
-        box(x,z,w,d,.132,along?'soffitSide':'soffitEnd',y).name='Vented soffits';
+        const insetX=along?.06:0,insetZ=along?0:.06;
+        box(x+insetX,z+insetZ,w-2*insetX,d-2*insetZ,.132,along?'soffitSide':'soffitEnd',y).name='Vented soffits';
         for(const side of [0,.78]){
           box(x+(along?side:0),z+(along?0:side),along?.06:w,along?d:.06,.14,'steel',y-.004);
         }
@@ -159,7 +160,7 @@ const homeAttic=(()=>{
         const vertical=x1===x2;
         const band=(lo,hi,finish)=>{
           if(hi<=lo)return;
-          if(vertical)box((x1-ox)/sx-.1,(lo-oz)/sz,.2,(hi-lo)/sz,.05,finish,.41);
+          if(vertical)box((x1-ox)/sx-.1,(lo-oz)/sz,.2,(hi-lo)/sz,.053,finish,.41);
           else box((lo-ox)/sx,(z1-oz)/sz-.1,(hi-lo)/sx,.2,.05,finish,.41);
         };
         let last=vertical?z1:x1;

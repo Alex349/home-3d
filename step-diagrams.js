@@ -242,7 +242,7 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
       flow('Primer','Finish|coats','Cure and|refit')
     ];
     case 'fire':{
-      const brick=choice==='brick',high=stoveHeight==='raised';
+      const brick=(choice??defaultStoveFinish)==='brick',high=stoveHeight==='raised';
       if(choice==='freestanding'||choice==='arched'){
         const arch=choice==='arched',base=high?64:76;
         const stack=box(42,7,103,98,'#cf8968')+repeat(9,i=>path('M42 '+(16+10*i)+'h103m-24 0v-9m-42 0v9','#f1d8b9',1));
@@ -293,23 +293,23 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
       ];
     }
     case 'entryBench':{
-      const seat=box(34,75,114,25,wood)+repeat(3,i=>box(38+37*i,79,32,17,paper))+
-        box(32,68,118,7,mint,3)+path('M42 100v5M140 100v5',ink,4);
-      const hooks=box(34,25,114,10,wood)+repeat(4,i=>group(48+29*i,29,
+      const seat=box(33,99,116,6,ink)+box(27,73,128,27,wood)+repeat(3,i=>box(33+40*i,77,36,19,paper))+
+        box(31,66,120,7,mint,3)+box(27,66,4,39,wood)+box(151,66,4,39,wood);
+      const back=box(27,5,128,100,wood)+repeat(24,i=>box(31+5*i,6,4,97,wood,0,'#ac8860'));
+      const hooks=box(31,38,120,10,wood)+repeat(4,i=>group(46+30*i,42,
         path('M0 -2v8q6 6 6 -1',ink,2)+dot(0,-2,2.2,gold)));
-      const lights=repeat(2,i=>group(63+56*i,11,box(-5,-6,10,12,gold,3)+path('M0 6v5',ink,2)));
+      const cabinet=box(31,5,120,22,wood)+repeat(3,i=>box(31+40*i,6,40,19,wood)+box(47+40*i,22,8,2,gold));
       return [
         sketch('Footprint beside the stairs',path('M15 14H172V102H131V65H119V14',ink,3)+
-          repeat(5,i=>box(119,15+9*i,52,9,grey))+box(53,17,62,21,wood)+arrow(32,101,32,10)+arrow(72,84,145,84),
-          ['48″ × 16″',89,27],['Hall',32,55],['First step',141,84]),
-        sketch('Cushion and shoe storage',ground+seat+dim(19,68,19,104)+dim(34,52,148,52),
-          ['48″ wide',143,52],['18″ seat',147,69],['Shoe cubbies',133,88]),
-        sketch('Hook spacing below the sconces',lights+hooks+repeat(3,i=>dim(48+29*i,51,77+29*i,51))+
-          path('M135 37l-15 9 -5 24 8 2 3 -17v32h19V55l3 17 8 -2 -6 -24Z',ink,1.4,mint)+box(34,96,114,8,wood),
-          ['Four hooks',135,29],['12″ apart',90,51],['Hem gap',141,91]),
-        sketch('Walnut rail and bench elevation',ground+seat+hooks+lights+
-          path('M39 19v24M143 19v24',teal,1.5,none,'2 3')+dot(39,30,2,gold)+dot(143,30,2,gold),
-          ['Sconces',119,11],['Rail fixing',143,30],['Cushion',139,71])
+          repeat(5,i=>box(119,15+9*i,52,9,grey))+box(50,17,65,20,wood)+arrow(32,101,32,10)+arrow(72,84,145,84),
+          ['52″ × 16″',89,27],['Hall',32,55],['First step',141,84]),
+        sketch('Cushion and shoe storage',ground+seat+dim(17,66,17,104)+text(16,58,'18″')+dim(31,39,151,39),
+          ['48″ wide',142,39],['Cushion',141,69],['Shoe cubbies',133,88]),
+        sketch('Slatted back and coat rail',back+hooks+dim(106,22,136,22),
+          ['12″ apart',121,22],['Four hooks',136,43],['Side panel',153,90]),
+        sketch('Floor-to-ceiling built-in',ground+group(42,0,back+hooks+cabinet+
+          group(0,52.5,seat,'1 .5'),'.55 1')+path('M14 4H178',ink,2.5),
+          ['Upper cabinet',115,15],['Slatted back',116,60],['Cubbies',114,96])
       ];
     }
     case 'entry':{
@@ -370,6 +370,18 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
         sketch('Dock below the utility sink',group(14,4,sink,.75)+utility+ground+ghost('M62 78H135V104H62Z'),['Sink',104,46],['Dock space',111,91]),
         sketch('Shield above the dock',group(14,4,sink,.75)+utility+ground+path('M53 82H138',gold,5),['Plumbing',105,76],['Shield',133,82],['Dock',116,101]),
         sketch('Robot travel in plan',box(32,12,118,98)+box(126,53,24,37,mint)+dot(65,73,20,grey)+dot(65,73,7,paper)+arrow(121,65,90,65)+arrow(90,81,121,81),['Dock',140,56],['Return path',111,81])
+      ];
+    }
+    case 'removeChute':{
+      const rooms=path('M28 9V111H166M28 53H166M28 64H166',ink,2);
+      const pantry=box(88,65,43,45,wood)+path('M88 78H131')+dot(121,91,2,ink);
+      const chute=box(29,22,39,30,grey)+box(34,29,29,14,wood)+box(37,53,23,11,grey)+
+        box(29,65,39,24,wood)+repeat(6,i=>path('M'+(34+i*5)+' 66v22',ink,1));
+      return [
+        sketch('Laundry chute in section',rooms+pantry+chute,['Bedroom hatch',54,34],['Laundry outlet',58,79]),
+        sketch('Remove the chute and keep the pantry',rooms+pantry+ghost('M29 22H68V89H29Z')+arrow(70,35,123,35),['Remove',94,35],['Keep pantry',121,89]),
+        sketch('Close the opening between floors',rooms+box(29,51,46,6,wood)+box(29,58,46,7,mint),['Subfloor',64,54],['Ceiling',64,62]),
+        sketch('Match the surrounding finishes',rooms+pantry+path('M32 14V49H161M32 68H80',teal,4)+check(96,20)+check(47,82),['Floor and trim',114,49],['Paint',56,68])
       ];
     }
     case 'primary':{

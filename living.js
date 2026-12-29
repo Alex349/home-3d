@@ -1,9 +1,10 @@
 const stoveFinishes={
-  stone:{name:'Stone surround',color:'#e7d5bd'},
   brick:{name:'Insert only · keep brick',color:'#9a5940'},
+  stone:{name:'Stone surround',color:'#e7d5bd'},
   freestanding:{name:'Stove · wall flue',color:'#343533',wood:true},
   arched:{name:'Stove · brick arch',color:'#a65c42',wood:true}
 };
+const defaultStoveFinish=Object.keys(stoveFinishes)[0];
 const stoveHeights={low:11,raised:20}; // Glass sill above the finished floor, inches.
 
 function livingFinish(m){
@@ -15,7 +16,7 @@ function livingFinish(m){
   };
 }
 
-function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,detail}){
+function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,chimneyTop,detail}){
   const brick=state.stoveFinish==='brick',finish=livingFinish(m);
   const face=brick?'brick':'sandstone',sill=stoveHeights[state.stoveHeight]/12;
   group.name='Corner stove';
@@ -64,7 +65,7 @@ function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,d
       const face=new T.Shape();
       face.moveTo(-w/2,0);face.lineTo(cx-half,0);face.lineTo(cx-half,spring);
       face.absarc(cx,cy,radius,Math.PI/2+angle,Math.PI/2-angle,true);
-      face.lineTo(cx+half,0);face.lineTo(w/2,0);face.lineTo(w/2,8);face.lineTo(-w/2,8);
+      face.lineTo(cx+half,0);face.lineTo(w/2,0);face.lineTo(w/2,chimneyTop);face.lineTo(-w/2,chimneyTop);
       face.closePath();
       masonry(face,-front,d,'brick').name='Brick arch';
       box(cx-half,-front,2*half,d-recess,3.28+rise,'brick');
@@ -86,7 +87,7 @@ function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,d
       const start=Math.PI/2-angle,step=2*angle/11;
       wedge(start,start+11*step,radius,radius+.49,front+.002,'archMortar');
       for(let i=0;i<11;i++)wedge(start+i*step+.004,start+(i+1)*step-.004,radius+.01,radius+.48,front+.024,'brick',i);
-    }else box(-w/2,-front,w,d,8,'brick');
+    }else box(-w/2,-front,w,d,chimneyTop,'brick');
     const stoveZ=front+(arch?-.49:1.12);
     box(-w/2-.18,front,w+.18,arch?1.03:2.68,.11,'slateHearth',.046);
     if(arch)box(cx-1.04,front-recess,2.08,recess,.11,'slateHearth',.046);
@@ -143,7 +144,7 @@ function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,d
   }
   const base=brick?0:.68,top=sill+2.21;
   box(left,back,width,depth,sill-.2-base,face,base);
-  box(left,back,width,depth,8-top,face,top);
+  box(left,back,width,depth,chimneyTop-top,face,top);
   box(left,back,width,depth-openingD,top-sill+.2,face,sill-.2);
   box(left+openingW,front-openingD,width-openingW,openingD,top-sill+.2,face,sill-.2);
 
@@ -153,7 +154,8 @@ function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,d
     box(-.02,-2.76,2.93,2.78,.14,'stoveFrame',2.07);
     box(0,-2.76,2.91,.11,2.07,'stoveFrame');
     box(2.79,-2.65,.12,2.65,2.07,'stoveFrame');
-    for(const [x,z] of [[0,-2.68],[2.79,-.105],[0,-.105]])box(x,z,.105,.105,2.07,'stoveFrame');
+    box(0,-2.65,.105,.075,2.07,'stoveFrame');
+    box(0,-.105,.105,.105,2.07,'stoveFrame');
     box(.05,-2.65,.018,2.59,2.07,'stoveGlass').castShadow=false;
     box(.05,-.07,2.81,.018,2.07,'stoveGlass').castShadow=false;
     box(.66,.02,1.48,.055,.053,'stoveFrame',-.115);
@@ -165,6 +167,128 @@ function cornerStove({T,group,box,pipe,surfaceUV,arrange,materials:m,state,w,d,d
   });
   insert.position.y=sill;
   insert.scale.set(openingW/2.91,1,openingD/2.76);
+}
+
+const loungeChairs={
+  togo:{name:'Togo',color:'#e87b3e',size:[87,102,70]},
+  soriana:{name:'Soriana',color:'#80a293',size:[95,105,71]},
+  mamma:{name:'La Mamma',color:'#de3331',size:[120,130,103]}
+};
+
+function loungeChair({T,arrange,cylinder,finish,m,detail},id,x,z,angle){
+  const {name,color,size}=loungeChairs[id];
+  const [w,d,h]=size.map(cm=>cm/30.48);
+  const cloth=finish(id,'linen',color);
+  const pow=(n,p)=>Math.sign(n)*Math.abs(n)**p;
+  const dent=(n,width)=>Math.exp(-((n/width)**2));
+  const chair=arrange(x,z,angle,g=>{
+    function contact(x,z,width,depth){
+      if(!m.contact)return;
+      const shade=new T.Mesh(new T.PlaneGeometry(width,depth),m.contact);
+      shade.rotation.x=-Math.PI/2;shade.position.set(x,.056,z);
+      shade.raycast=()=>{};g.add(shade);
+    }
+    contact(0,0,w+.22,d+.24);
+    function mesh(geo,material=cloth){
+      const piece=new T.Mesh(geo,material);
+      piece.castShadow=true;piece.receiveShadow=true;g.add(piece);
+      return piece;
+    }
+    function skin(around,rows,point){
+      const positions=[],uv=[],faces=[];
+      if(!detail){around=Math.ceil(around/2);rows=Math.ceil(rows/2);}
+      for(let j=0;j<=rows;j++)for(let i=0;i<around;i++){
+        const u=i/around,v=j/rows;
+        positions.push(...point(u,v));uv.push(3*u,2*v);
+        const a=j*around+i,b=j*around+(i+1)%around;
+        if(j<rows)faces.push(a,b,a+around,b,b+around,a+around);
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(faces);geo.computeVertexNormals();
+      mesh(geo);
+    }
+    function cord(points,r,material){
+      const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+      mesh(new T.TubeGeometry(curve,points.length*4,r,8,false),material);
+    }
+    function cushion(cx,cy,cz,rx,ry,rz,power,shape){
+      const geo=new T.SphereGeometry(1,detail?48:24,detail?32:16);
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const a=pow(p.getX(i),power),b=pow(p.getY(i),power),c=pow(p.getZ(i),power);
+        const [u,v,t]=shape?shape(a,b,c):[a,b,c];
+        p.setXYZ(i,cx+u*rx,cy+v*ry,cz+t*rz);
+      }
+      geo.computeVertexNormals();
+      mesh(geo);
+    }
+    if(id==='togo'){
+      const profile=new T.CatmullRomCurve3([
+        [-.78,1],[-.44,.96],[-.46,.88],[-.26,.83],[-.32,.75],[-.12,.67],[-.23,.59],[-.06,.51],
+        [.26,.55],[.32,.48],[.57,.55],[.83,.53],[.77,.45],[.97,.40],[1,.26],[.91,.21],[.95,.09],
+        [.72,.01],[-.71,.01],[-.95,.06],[-.98,.23],[-.91,.31],[-1,.45],[-.95,.57],[-1,.75],[-.94,.95]
+      ].map(([z,y])=>new T.Vector3(0,y,z)),true);
+      skin(104,52,(u,v)=>{
+        const a=Math.sin((v-.5)*Math.PI),section=profile.getPoint(u);
+        const edge=Math.max(0,1-a**8)**.26,top=u<.52;
+        const seam=dent(Math.abs(a)-.53,.065)+.68*dent(a,.06);
+        const tuck=top?.061*seam+.013*Math.sin(u*155+a*21)*a**2:0;
+        const back=u<.26;
+        return [w*.5*a*(.975+.021*Math.sin(94*u)*edge),
+          h*(.42+edge*(section.y-.42-tuck*(back?.55:1))),
+          d*.5*edge*(section.z-(back?tuck:0))];
+      });
+    }else if(id==='soriana'){
+      const steel=finish('sorianaFrame','steel','#d5d3c9');
+      steel.roughness=.25;
+      for(const dx of [-1.03,1.03])for(const dz of [-1.13,1.13])cylinder(dx,dz,.096,.22,'foundry',0);
+      skin(88,56,(u,v)=>{
+        const a=Math.sin((v-.5)*Math.PI),t=2*Math.PI*u;
+        const edge=Math.max(0,1-a**6)**.21;
+        const scale=edge/(Math.cos(t)**4+Math.sin(t)**4)**.25;
+        const b=Math.cos(t)*scale,c=Math.sin(t)*scale;
+        const tuft=dent(Math.abs(a)-.32,.13)*dent(Math.abs(c-.16)-.30,.14);
+        const pucker=.025*Math.sin(38*a+2*b)*Math.abs(c)**4;
+        const grip=dent(b-.1,.25)*.048;
+        return [w*.5*a*(1-grip*edge),.76+.64*b-.19*tuft*Math.max(0,b),d*.5*c*(1-grip)+pucker];
+      });
+      finish('tuft','linen','#527767');
+      for(const dx of [-.50,.50])for(const dz of [-.24,.79])cylinder(dx,dz,.058,.05,'tuft',1.195);
+      const path=new T.CatmullRomCurve3([[-1.12,1.08],[-1.15,.28],[-1.07,-.78],[-.78,-1.13],
+        [0,-1.18],[.78,-1.13],[1.07,-.78],[1.15,.28],[1.12,1.08]].map(([x,z])=>new T.Vector3(x,0,z)));
+      skin(36,80,(u,v)=>{
+        const p=path.getPoint(v),dir=path.getTangent(v),t=-u*2*Math.PI;
+        const cap=Math.sqrt(Math.max(0,1-Math.max(0,1-Math.min(v,1-v)*8)**2));
+        const back=Math.min(1,Math.max(0,.18-p.z*.75));
+        const pleat=.03*Math.cos(143*v+2*Math.sin(t))+.013*Math.cos(232*v+t);
+        const r=cap*((.40+.14*back)*pow(Math.cos(t),.8)+pleat*(1-Math.abs(Math.sin(t))));
+        return [p.x-dir.z*r,1.39+.29*back+cap*(.43+.22*back)*pow(Math.sin(t),.8),p.z+dir.x*r];
+      });
+      for(const k of [-1,1]){
+        cord([[0,.83,1.67],[.91*k,.83,1.65],[1.38*k,.83,1.44],[1.55*k,.88,.91],
+          [1.57*k,.95,.35],[1.59*k,1.38,.08],[1.57*k,1.43,-.59],[1.35*k,1.45,-1.18],[.81*k,1.42,-1.62],[0,1.39,-1.71]],.04,steel);
+      }
+      cord([[0,.13,1.44],[0,.23,1.63],[0,.83,1.71]],.038,steel);
+    }else{
+      cushion(0,.75,0,w/2,.75,d/2,.79,(a,b,c)=>[a*(.96+.08*c),b-.37*Math.max(0,b)*(1-a*a)*(1-c*c),c]);
+      cushion(0,1.98,-1.06,1.85,1.42,.98,.84,(a,b,c)=>{
+        const cleft=dent(a,.26)*Math.max(0,b);
+        return [a*(.92+.23*b),b*(1.13-.32*cleft),c-.27*b-.35*cleft+.22*a*a];
+      });
+      for(const k of [-1,1]){
+        cushion(k*1.26,1.14,.49,.70,.99,1.30,.92,(a,b,c)=>[a+.14*k*b,b-.28*c,c+.16*b]);
+      }
+      const ball=[1.33,.935,3.02];
+      cord([[.53,.28,1.72],[.62,.065,2.19],[1.02,.036,2.36],[1.14,.22,2.64]],.016,m.welt);
+      const ottoman=mesh(new T.SphereGeometry(57/60.96,32,20));
+      ottoman.name='La Mamma ottoman';ottoman.position.set(...ball);
+      contact(ball[0],ball[2],1.34,1.34);
+    }
+  });
+  chair.name=name;chair.position.y=.045;
+  return chair;
 }
 
 function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,arrange,state,photoMaps,wallAt,detail,evening}){
@@ -276,18 +400,55 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
   finish('cognac','linen','#bb693e');
   finish('brass','steel','#e6b071');
   finish('felt','linen','#17665e');
-  function sofa(x,z,angle=0){
-    const s=arrange(x,z,angle,()=>{
-      for(const dx of [-1.14,1.14])for(const dz of [-3.34,3.34])cylinder(dx,dz,.095,.42,'walnut',.045);
-      fabric(0,0,2.96,7.39,.49,'flax',.447,.17);
-      fabric(-1.32,0,.56,7.29,1.6,'flax',.76,.22);
-      for(const dz of [-3.44,3.44])fabric(.03,dz,2.89,.54,1.21,'flax',.71,.24);
-      for(const dz of [-2.12,0,2.12]){
-        fabric(.21,dz,2.69,2.08,.51,'flax',.94,.192);
-        fabric(-.81,dz,.57,2.09,1.51,'flax',1.27,.26).rotation.z=.18;
+  function wallSofa(x,z){
+    const wood=finish('darkWalnut','wood',m.wood.map?'#684134':'#492b23');
+    wood.roughness=.68;
+    finish('charcoalCloth','linen','#454e49').roughness=.7;
+    const s=arrange(x,z,Math.PI,g=>{
+      const shell=new T.Shape();
+      shell.moveTo(-3.09,.67);shell.lineTo(3.09,.67);
+      shell.bezierCurveTo(3.74,.67,3.36,1.48,3.68,1.84);
+      shell.quadraticCurveTo(3.74,1.94,3.62,1.94);
+      shell.bezierCurveTo(3.23,1.94,3.61,.79,3.05,.79);
+      shell.lineTo(-3.05,.79);
+      shell.bezierCurveTo(-3.61,.79,-3.23,1.94,-3.62,1.94);
+      shell.quadraticCurveTo(-3.74,1.94,-3.68,1.84);
+      shell.bezierCurveTo(-3.36,1.48,-3.74,.67,-3.09,.67);
+      shell.closePath();
+      const geo=new T.ExtrudeGeometry(shell,{depth:2.91,steps:detail?18:6,curveSegments:detail?12:6,
+        bevelThickness:.04,bevelSize:.024,bevelSegments:3});
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const t=p.getZ(i)/2.91,arm=Math.max(0,(p.getY(i)-.8)/1.16);
+        p.setY(i,p.getY(i)+arm*(.29*t**3-.065*Math.sin(t*Math.PI)));
+        p.setZ(i,p.getZ(i)+arm**4*(.23-.32*t));
       }
-      for(const [dz,key,tilt] of [[-2.66,'eucalyptus',.3],[-1.76,'terracotta',-.2],[2.56,'eucalyptus',-.29]]){
-        fabric(-.27,dz,.49,1.26,1.23,key,1.43,.235,true).rotation.set(tilt,-tilt,.27);
+      geo.computeVertexNormals();
+      const frame=new T.Mesh(geo,wood);
+      frame.rotation.y=-Math.PI/2;frame.position.x=1.48;
+      frame.castShadow=frame.receiveShadow=true;g.add(frame);
+      fabric(-1.33,0,.15,6.92,1.49,'darkWalnut',.75,.07).rotation.z=.20;
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const leg=new T.Mesh(new T.CylinderGeometry(.109,.053,.69,12),wood);
+        leg.position.set(1.29*a,.39,3.27*b);
+        leg.rotation.set(-.14*b,0,.15*a);leg.castShadow=true;g.add(leg);
+      }
+      for(const dz of [-2.23,0,2.23]){
+        for(const back of [false,true]){
+          const w=back?1.56:2.39;
+          const pad=fabric(back?-.91:.32,dz,w,back?2.18:2.21,.6,'charcoalCloth',back?1.78:.82,.19);
+          const v=pad.geometry.attributes.position;
+          for(let i=0;i<v.count;i++){
+            if(v.getY(i)<=0)continue;
+            const u=v.getX(i)*2/w;
+            if(back&&Math.abs(u)<.25)v.setX(i,.23*v.getX(i)-.08);
+            const crown=(1-u*u)*(1-(v.getZ(i)/1.11)**2);
+            const seam=back&&Math.abs(u)<.01?.095:0;
+            v.setY(i,v.getY(i)+.08*crown-seam);
+          }
+          pad.geometry.computeVertexNormals();
+          pad.rotation.z=back?.22-Math.PI/2:.033;
+        }
       }
     });
     s.name='Three-seat sofa';
@@ -381,15 +542,29 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
     oval(x,1.36,z-.6,.415,.129,.415,'sandstone');
     for(let i=0;i<5;i++)oval(x+.2*Math.sin(i*1.26),1.45,z-.6+.2*Math.cos(i*1.26),.106,.1,.106,'walnut');
   }
-  if(game!=='pool')sofa(20.7,10.02,Math.PI);
-  if(game==='fireside'){
-    rug(12.18,5.54,8.92,7.84);coffee(16.11,9.58,1.58);
-    eames(13.53,3.23,.51,true);
-  }else if(game==='social'){
-    rug(9.75,5.29,11.23,7.34);
-    sofa(10.03,7.72);
-    eames(13.97,2.54,.22,true);pouf(14.83,12.19,'eucalyptus');
-    coffee(15.36,9.08,1.49);
+  if(game!=='pool')wallSofa(20.7,10.02);
+  if(hostingLayouts[game].lounge){
+    const social=game==='social',chairs=state.loungeChairs;
+    const front=chairs.length===3;
+    if(social){
+      rug(9.75,5.29,11.23,7.34);
+      eames(13.97,2.54,.22,true);
+      if(!front)pouf(14.83,12.19,'eucalyptus');
+    }else{
+      rug(12.18,5.54,8.92,7.84);
+      eames(13.53,3.23,.51,true);
+    }
+    if(front)coffee(15.9,8.39,1.44);
+    else if(social)coffee(15.36,9.08,1.49);
+    else coffee(16.11,9.58,1.58);
+    const frontSeat=[14.42,12.25,3.10];
+    const add=(key,coords)=>loungeChair({T,arrange,cylinder,finish,m,detail},key,...coords);
+    const selected=Object.keys(loungeChairs).filter(key=>chairs.includes(key));
+    if(selected.length>=2){
+      add(selected.pop(),[9.45,9.39,1.71]);
+      add(selected.pop(),[9.42,4.68,1.13]);
+      if(selected.length)add(selected[0],frontSeat);
+    }else if(selected.length)add(selected[0],[9.78,8.25,1.54]);
   }else if(game==='board'){
     eames(6.46,8.35,1.69);
     cylinder(13.53,8.1,4.17,.047,'carpet',.045).receiveShadow=true;

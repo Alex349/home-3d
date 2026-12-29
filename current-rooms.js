@@ -29,34 +29,46 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
   if(id==='bedroom3')office();
 
   function entry(){
-    const center=20.35,wall=19.48,depth=16/12;
-    tint('benchWalnut','wood','#b98b69');
+    const center=20.35,wall=19.5,depth=16/12,side=2/12,bay=4/3;
+    tint('benchWalnut','wood','#c79977');
+    tint('benchShadow','wood','#614535');
     tint('benchMoss','linen','#77876b');
-    shade(center,wall+depth/2,4,depth);
-    part('Entry shoe bench',center,wall+.03,g=>{
-      for(const x of [-1.72,1.72])for(const z of [.2,depth-.2]){
-        pipe([x,.32,z],[x*1.04,.085,z],.067,'benchWalnut');
-        cylinder(x*1.04,z,.066,.055,'brass',.04);
-      }
-      box(-2,0,4,depth,.08,'benchWalnut',.29);
-      box(-1.92,.025,3.84,.05,.82,'darkTrim',.37);
-      for(const x of [-1.96,-.65,.65,1.96])box(x-.04,0,.08,depth,.82,'benchWalnut',.37);
-      box(-2,0,4,depth,.10,'benchWalnut',1.19);
-      fabric(0,depth/2,3.94,depth-.04,.25,'benchMoss',1.29,.095);
-      if(close)for(const x of [-1.53,-1.09]){
-        fabric(x,.74,.35,.88,.068,'linen',.37,.032);
-        fabric(x,.72,.34,.82,.22,'woodTrim',.438,.10);
-        oval(g,'iron',x,.65,.55,.115,.035,.17);
+    const sides=(y,h,d)=>{
+      for(const x of [-2-side,2])box(x,0,side,d,h,'benchWalnut',y);
+    };
+    shade(center,wall+depth/2,4+2*side,depth);
+    part('Entry shoe bench',center,wall,g=>{
+      sides(.04,1.5,depth);
+      box(-2,0,4,depth-.2,.2,'benchShadow',.04);
+      box(-2,0,4,depth,.08,'benchWalnut',.24);
+      box(-2,0,4,.06,.87,'benchShadow',.32);
+      for(const x of [-bay/2,bay/2])box(x-.04,.06,.08,depth-.06,.87,'benchWalnut',.32);
+      box(-2,0,4,depth,.1,'benchWalnut',1.19);
+      fabric(0,depth/2,3.98,depth-.02,.25,'benchMoss',1.29,.07);
+      if(close)for(const x of [-bay-.22,-bay+.22]){
+        fabric(x,.74,.35,.88,.068,'linen',.32,.032);
+        fabric(x,.72,.34,.82,.22,'woodTrim',.388,.10);
+        oval(g,'iron',x,.60,.55,.115,.035,.17);
       }
     });
-    part('Entry coat rail',center,wall,()=>{
-      box(-2,0,4,.09,.42,'benchWalnut',4.48);
-      for(const x of [-1.5,-.5,.5,1.5])part('Entry coat hook',x,.09,g=>{
-        pipe([0,4.69,0],[0,4.69,.04],.085,'iron');
-        pipe([0,4.69,.03],[0,4.63,.19],.032,'brass');
-        pipe([0,4.63,.19],[0,4.78,.26],.032,'brass');
-        oval(g,'brass',0,4.78,.26,.055,.055,.055);
+    part('Entry coat storage',center,wall,()=>{
+      sides(1.54,6.5,1);
+      box(-2,0,4,.05,4.5,'benchShadow',1.54);
+      for(let i=0;i<24;i++)box(-2+(i+.1)/6,.05,.8/6,.048,4.5,'benchWalnut',1.54);
+      box(-2,.098,4,.08,.38,'benchWalnut',4.85);
+      for(const x of [-1.5,-.5,.5,1.5])part('Entry coat hook',x,.178,g=>{
+        pipe([0,5.04,0],[0,5.04,.04],.09,'brass');
+        pipe([0,5.04,.03],[0,4.98,.19],.032,'brass');
+        pipe([0,4.98,.19],[0,5.13,.26],.032,'brass');
+        oval(g,'brass',0,5.13,.26,.055,.055,.055);
       });
+      box(-2,0,4,1,.1,'benchWalnut',6.04);
+      box(-2,0,4,.93,1.78,'benchShadow',6.14);
+      for(const x of [-bay,0,bay]){
+        box(x-bay/2+.009,.93,bay-.018,.07,1.73,'benchWalnut',6.17).name='Entry cabinet door';
+        box(x-.14,1,.28,.035,.04,'brass',6.19);
+      }
+      box(-2,0,4,1,.12,'benchWalnut',7.92);
     });
   }
 
@@ -179,7 +191,7 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
         pipe([front+.07,pull,.21],[front+.13,pull,.21],.063,'brass');
       }
     });
-    part('Laundry chute',wall,8.34,()=>{
+    if(!state.removeChute)part('Laundry chute',wall,8.34,()=>{
       box(0,0,depth,1.1,2.5,'woodTrim',5.54);
       for(let i=0;i<7;i++){
         const z=.015+.158*i;
@@ -209,7 +221,7 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
     });
     part('Laundry corner shelves',4.33,6.17,g=>{
       box(-.99,0,.99,.04,2.87,'wood',5.09);
-      box(-.055,0,.055,.82,2.87,'wood',5.09);
+      box(-.055,.04,.055,.78,2.87,'wood',5.09);
       for(const y of [5.09,6.48,7.89]){
         const shelf=mesh(g,new T.CylinderGeometry(.87,.87,.078,24,1,false,-pi/2,pi/2),'wood',0,y,0);
         shelf.scale.x=1.12;
@@ -247,7 +259,7 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
             box(a,.49,.09,.11,1.42,'graphite',.04);
             box(a,-.68,.09,.11,3.26,'graphite',.04);
           }
-          for(const y of [2.17,2.45,2.75,3.08])box(-.62,-.68,1.24,.1,.15,'graphite',y);
+          for(const y of [2.17,2.45,2.75,3.08])box(-.57,-.68,1.14,.1,.15,'graphite',y);
         },angle);
       }
     });
@@ -372,12 +384,12 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
       box(27.05,beamZ-.18,18.31,.34,.56,'loft',underside-.54);
       part('Overhead storage',0,0,()=>{
         for(const [x,w]of [[27.16,4.12],[32.2,3.92],[37.09,3.61],[41.57,3.46]]){
-          box(x,beamZ,w,2.64,.16,'loft',7.81);
+          box(x,beamZ,w,2.53,.16,'loft',7.81);
           box(x,beamZ+2.53,w,.15,.4,'loft',7.58);
           for(const a of [x+.09,x+w-.22]){
             box(a,beamZ,.14,2.53,.25,'loft',7.58);
             box(a,beamZ+2.44,.11,.11,roofY(beamZ+2.44)-7.94,'steel',7.94);
-            const brace=box(a,beamZ-.39,.12,3.19,.16,'loft',8.97);
+            const brace=box(a-.005,beamZ-.39,.12,3.19,.16,'loft',8.97);
             brace.rotation.x=.62;
           }
         }
@@ -387,7 +399,7 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
           box(x,21.2,.19,.034,.31,'safety',4.87);
           box(x+.04,21.24,.085,.021,.33,'motor',4.86).rotation.z=-.47;
         }
-        const slope=box(40.55,18.25,4.02,3.31,.16,'loft',5.36);
+        const slope=box(40.56,18.25,4,3.31,.16,'loft',5.36);
         slope.rotation.x=-.22;
       });
       part('Garage door hardware',0,0,g=>{

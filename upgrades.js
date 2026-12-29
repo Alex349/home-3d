@@ -14,7 +14,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     upstairs:['upstairsFinish',woodFloors],
     hood:['hoodFinish',{steel:{name:'Brushed steel',color:'#b3b9b8'},black:{name:'Matte black',color:'#383935'}}],
     entry:['vanityFinish',{sage:{name:'Sage floating vanity',color:'#768b74'},walnut:{name:'Walnut floating vanity',color:'#72482e'}}],
-    entryBench:['entryBench',{on:{name:'Shoe bench & coat hooks'}}],
+    entryBench:['entryBench',{on:{name:'Built-in entry bench'}}],
     family:['familyCarpet',{oat:{name:'Oat wool',color:'#e9d7bc'},moss:{name:'Moss wool',color:'#698464'}}],
     fire:['stoveFinish',stoveFinishes],
     'oak-wall':['livingLayout',{oak:{name:'Oak panels & open shelves'}}],
@@ -22,6 +22,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     sauna:['sauna',{on:{name:'Infrared sauna'}}],
     laundry:['laundryLayout',{ge:{name:'GE Profile · vented'},lg:{name:'LG tower · ventless'}}],
     'laundry-storage':['laundryStorage',{on:{name:'Utility sink · 18″ cabinet'}}],
+    removeChute:['removeChute',{on:{name:'Remove laundry chute'}}],
     heat:['system',{water:{name:'Air-to-water + tank'},split:{name:'Two ducted heat pumps'}}],
     soffits:['soffits',{on:{name:'Vented soffits'}}],
     ridgeVent:['ridgeVent',{on:{name:'Ridge vents'}}],
@@ -34,6 +35,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
   const hedgeViews=['outdoors/lot','outdoors/front','outdoors/back','outdoors/side','outdoors/ramp'];
   const extras={
     primary:['bedrooms/primary','bedrooms/primary-bath','bedrooms/walk-in'],
+    removeChute:['bedrooms/primary-suite'],
     fans:['bedrooms/bedroom2','bedrooms/bedroom3','bedrooms/bedroom4'],
     guest:['bedrooms/hall','bedrooms/bedroom2','bedrooms/bedroom3','bedrooms/bedroom4','bedrooms/closet3','bedrooms/closet4'],
     bonus:['bonus/bonus-room','bonus/bonus-stairs','family/bonus-stairs'],
@@ -198,7 +200,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     if(variants[id]){
       plan.preferred[id]=value||choice(id);
       if(id==='erv')changes.erv={...state.erv,show:!!value,trace:0,view:'overview'};
-      else if(['solar','sauna','entryBench','soffits','ridgeVent','atticErv'].includes(id))changes[id]=!!value;
+      else if(['solar','sauna','entryBench','soffits','ridgeVent','atticErv','removeChute'].includes(id))changes[id]=!!value;
       else if(id==='laundry-storage'){
         changes.laundryStorage=!!value;
         if(value&&!on('laundry'))changes.laundryLayout=choice('laundry');

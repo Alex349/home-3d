@@ -26,11 +26,18 @@ html, html > body { height:100%; margin:0; padding:0; overflow:hidden; }
 #home-model header button {flex:1;display:flex;gap:8px;align-items:center;justify-content:center;font:600 15px "Segoe UI",sans-serif;border:0;border-bottom:3px solid transparent;background:transparent;color:#576c6b;cursor:pointer;padding:4px 0 0;white-space:nowrap}
 #home-model header button[aria-selected=true] {border-color:#195b56;color:#124f49}
 #home-model header button:hover {background:#f3f7f5}
-#home-model :is(header,#hm-finder,#hm-game-options) svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;width:18px;height:18px}
-#hm-finder{position:relative;color:#53716a}
-#hm-finder>svg{position:absolute;left:13px;top:13px;pointer-events:none}
+#home-model :is(header,#hm-sheet-size,#hm-finder,#hm-game-options) svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;width:18px;height:18px}
+#hm-finder{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;color:#53716a}
+#hm-finder .place-step{height:44px;display:grid;place-items:center;cursor:pointer;color:var(--primary);background:white;border:1px solid #cad8d4;border-radius:9px}
+#hm-finder .place-step:is(:hover,:active){background:var(--accent);border-color:#86aea6}
+#hm-finder .place-field{position:relative;container-type:inline-size}
+#hm-finder .place-field>svg{position:absolute;left:13px;top:13px;pointer-events:none}
 #hm-finder #hm-search{box-sizing:border-box;border:1px solid #cad8d4;border-radius:9px;height:44px;width:100%;padding:0 37px 0 40px;font:600 15px "Segoe UI",sans-serif;background:#fafbf9;color:#132f2e;text-overflow:ellipsis}
-#hm-finder #hm-search:focus{outline:2px solid #2e786c;outline-offset:1px}
+#hm-finder #hm-search:focus,#hm-finder .place-step:focus-visible{outline:2px solid #2e786c;outline-offset:1px}
+@container (max-width:224px){
+  #hm-finder .place-field>svg{display:none}
+  #hm-finder #hm-search{padding-left:10px}
+}
 #hm-browse{position:absolute;top:0;right:0;display:grid;place-items:center;border:0;background:none;cursor:pointer;width:37px;height:44px;color:#2b514a}
 #hm-finder:has([aria-expanded=true]) #hm-browse{transform:rotate(180deg)}
 #hm-places{--heading-height:32px;position:absolute;inset:51px 0 auto;max-height:min(480px,57dvh);overscroll-behavior:contain;overflow:auto;scroll-padding-top:calc(var(--heading-height) + 4px);background:white;border:1px solid #c9d5d1;border-radius:10px;padding:0 6px 4px;box-shadow:0 12px 32px #0c272423;z-index:5}
@@ -73,6 +80,11 @@ html, html > body { height:100%; margin:0; padding:0; overflow:hidden; }
 #home-model #hm-game-options .btn {justify-content:flex-start;text-align:left;gap:8px;min-height:42px;font-weight:600}
 #home-model #hm-game-options svg {flex:none}
 #home-model #hm-game-fireside {grid-column:1/-1}
+#home-model #hm-lounge-chairs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#home-model #hm-lounge-chairs .btn {position:relative;flex-direction:column;gap:2px;padding:6px 2px;font-size:12px}
+#home-model #hm-lounge-chairs svg {width:46px;height:29px}
+#home-model #hm-lounge-chairs .btn::after {content:"+";position:absolute;right:5px;top:3px;font:600 13px/1 "Segoe UI",sans-serif}
+#home-model #hm-lounge-chairs [aria-pressed="true"]::after {content:"✓"}
 #home-model #hm-cue-options .form-label {grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
 #home-model #hm-play-view {color:var(--primary);font-weight:600;background:var(--accent)}
 #home-model #hm-living [hidden] {display:none!important}
@@ -127,11 +139,15 @@ html, html > body { height:100%; margin:0; padding:0; overflow:hidden; }
 #home-model #hm-stage.yard-eye {background:linear-gradient(#afcfe1,#f4f4e8 54%,#e2e8d7)}
 #home-model main:not(:has(#hm-inside[aria-pressed="true"])) canvas {filter:drop-shadow(0 11px 10px #564a361c)}
 #home-model #hm-stage[aria-busy="true"] canvas {filter:none}
+#home-model #hm-stage.hm-interacting :is(#hm-labels,#hm-duct-labels,#hm-erv-guides) {visibility:hidden}
 #home-model .hm-label {
   padding:4px 9px;color:#233633;background:#fffffff2;box-shadow:0 2px 8px #1327221a;
   border-radius:5px;text-shadow:none;font-size:12px;font-weight:600;line-height:1.35;
 }
 #home-model .hm-label span {color:#53615f;font-size:11px}
+@media(max-width:700px) and (prefers-reduced-motion:no-preference) {
+  #home-model .hm-label {transition:translate 100ms ease-out}
+}
 #hm-feedback {position:absolute;bottom:12px;left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:85%;text-align:center}
 #hm-feedback:not(:empty) {padding:7px 12px;background:#183c37;color:white;border-radius:7px;font-size:13px}
 @media(max-width:900px) {
@@ -150,10 +166,8 @@ html, html > body { height:100%; margin:0; padding:0; overflow:hidden; }
   #home-model .camera {align-items:flex-start}
   #home-model .view-modes {gap:1px}
   #home-model #hm-left {margin:0}
-  #home-model .hm-label {max-width:150px;white-space:normal}
+  #home-model .hm-label {width:max-content;max-width:150px;white-space:normal}
 }
 @media(max-width:360px) {
   #home-model #hm-game-options .btn {padding-inline:5px;gap:5px;font-size:12px}
 }
-
-#home-model .guest-mode{display:block;margin:12px 0 -3px;color:var(--muted-foreground);font-size:12px}

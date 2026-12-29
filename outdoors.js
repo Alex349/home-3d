@@ -474,7 +474,7 @@ const outdoorSite=(()=>{
     const stepHeight=.55;
     for(let i=1;i<ledge.length;i++){
       const a=ledge[i-1],b=ledge[i];
-      land([bankEdge(a[1]),a,b,bankEdge(b[1])],low+i*stepHeight,'sod',i*stepHeight);
+      land([bankEdge(a[1]),[a[0]-.56,a[1]],[b[0]-.56,b[1]],bankEdge(b[1])],low+i*stepHeight,'sod',i*stepHeight);
       wall(a,b,low,i*stepHeight);
     }
     const bend=ledge.at(-1),end=[-2,-16.4],rise=4*stepHeight;
@@ -580,7 +580,7 @@ const outdoorSite=(()=>{
       const start=Math.max(0,-y),end=Math.min(2.42,7-y);
       if(end>start)pipe([x,y+start,-8.36+sign*(start-1.21)],[x,y+end,-8.36+sign*(end-1.21)],.062,'post');
     }
-    box(.74,-7.2,1.75,5.7,.21,'wood',1.35);box(.74,-7.2,.2,5.7,1.9,'wood',1.35);
+    box(.94,-7.2,1.55,5.7,.21,'wood',1.35);box(.74,-7.2,.2,5.7,1.9,'wood',1.35);
     for(const z of [-7,-1.71])for(const x of [1,2.33])pipe([x,1.4,z],[1.24,7.35,z],.028,'iron');
     const patioY=-.075;
     for(let i=0;i<steps.length-1;i++){
@@ -630,12 +630,15 @@ const outdoorSite=(()=>{
     function gardenPath(points,y=terrace-.03){
       const path=new T.SplineCurve(points.map(([x,z])=>new T.Vector2(x,z)));
       const rows=Math.round(path.getLength()/.76);
+      const edge=t=>{
+        const p=path.getPointAt(t),dir=path.getTangentAt(t);
+        return offset=>[p.x-offset*dir.y,p.y+offset*dir.x];
+      };
       for(let i=0;i<rows;i++){
-        const t=(i+.5)/rows,p=path.getPointAt(t),dir=path.getTangentAt(t);
+        const start=edge((i+.024)/rows),end=edge((i+.976)/rows);
         for(let j=-1;j<=1;j++){
-          const x=p.x-j*.79*dir.y,z=p.y+j*.79*dir.x;
-          const stone=box(x-.36,z-.37,.72,.74,.08,(i+2*j)%4?'clay':'stone',y);
-          stone.rotation.y=-Math.atan2(dir.y,dir.x)+.03*Math.sin(i*4+j);
+          const left=j*.79-.37,right=j*.79+.37;
+          land([start(left),start(right),end(right),end(left)],y+.08,(i+2*j)%4?'clay':'stone',.08);
         }
       }
     }
@@ -751,7 +754,7 @@ const outdoorSite=(()=>{
       slope([[46.36,7,z],[46.36,7.37,z],[49.31,7,z]],'shedBoards');
     box(46.36,woodShedZ+.01,.06,9.18,.37,'shedBoards',7);
     box(46.18,woodShedZ-.22,3.4,9.64,.22,'shingles',7.17).rotation.z=-.125;
-    box(49.45,woodShedZ-.22,.12,9.64,.18,'eave',6.94);
+    box(49.45,woodShedZ-.20,.12,9.60,.18,'eave',6.94);
     for(let i=0;i<=18;i++)box(49.3,woodShedZ+.06+.5*i,.06,.06,7.12,'shedBoards',low);
     for(const z of [woodShedZ+.06,binBack-.5])for(const y of [1.04,5.83])box(49.35,z,.06,.44,.12,'iron',y);
     for(const z of [woodShedZ+4.36,woodShedZ+4.74])box(49.36,z,.09,.08,.42,'steel',3.12);

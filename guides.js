@@ -229,7 +229,7 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
           ...(arch?[['Brick arch & lining materials',1,880]]:[]),['Permits',1,275]],
         [['Stove installer & commissioning',18,135,'hr'],...(arch?[['Masonry review & reconstruction',32,110,'hr']]:[])]);
       }
-      const brick=choice==='brick';
+      const brick=(choice??defaultStoveFinish)==='brick';
       return guide(brick?'Assumes the insert fits the existing brick. Excludes masonry changes and new floor protection.':'Includes a stone surround and hearth.',[
         'Have the installer inspect the chimney and confirm the flue and ventilation plan.',
         brick?'Confirm the insert fits the existing brick corner.':'Mark the stone surround and hearth on the floor.',
@@ -258,13 +258,13 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
     ],[['Bases & raised cabinets',cabinets,360,'linear ft','count'],['Bar & pantry units',1,2450],['Dekton '+stone.name+' & cuts',surface,stone.rate,'ft²','count'],['Invisacook allowance',1,2900,'set'],['Wall oven',1,1600,'unit'],['Microwave',1,575,'unit'],['Double sink & faucet',1,650],['Splash, lights & hardware',1,1050],['Framing, permits & disposal',1,1500]],
     [['Opening design & framing',1,2350],['Plumbing & electrical',32,115,'hr'],['Counter & appliance fitting',1,1800]],[['Removal & making good',28,55,'hr'],['Cabinetry & finish',64,72,'hr']]);
     }
-    case 'entryBench':return guide('48″ × 16″ walnut bench with a cushion and three shoe cubbies.',[
-      'Tape out the bench below the two sconces. Walk both stair approaches and the passage to the kitchen.',
-      'Set the bench against the wall. Check the 18″ seat height and try each cubby with your shoes.',
-      'Space four hooks across the walnut rail. Try a coat at each end and check that it clears the cushion.',
-      'Confirm the mounting points clear the sconce wiring. Secure the rail to suitable backing and check each hook.'
-    ],[['Shoe bench',1,385,'each'],['Walnut coat rail',1,55,'each'],['Coat hooks',4,12,'each'],['Mounting hardware',1,12,'set']],
-    [],[['Assembly & fitting',3,60,'hr']]);
+    case 'entryBench':return guide('52″ × 16″ walnut built-in · 48″ seat',[
+      'Check the footprint between the stairs and measure to the ceiling. Have the two wall lights disconnected and removed.',
+      'Level the recessed base. Fit the three shoe cubbies and check the cushioned seat height at 18″.',
+      'Fit the side panels and slatted back. Anchor the rail to solid backing and space four hooks 12″ apart.',
+      'Secure the upper cabinet to the framing. Align the three doors with the cubbies and scribe the top trim to the ceiling.'
+    ],[['Shoe bench',1,385,'each'],['Slatted back & side panels',1,210,'set'],['Walnut coat rail',1,55,'each'],['Coat hooks',4,12,'each'],['Upper cabinet & doors',1,350,'set'],['Mounting hardware',1,12,'set']],
+    [],[['Assembly & fitting',10,60,'hr']]);
     case 'entry':return guide('Door package and main-floor tile priced separately.',[
       'Mark the door swing, floating vanity and kitchen opening. Check passage and stair landing widths.',
       wallHungToilet?'Have the contractor check space for the concealed tank, carrier and drain at the garage wall. Confirm vanity support and the door threshold.':'Confirm vanity support, plumbing, lighting and the door threshold with the trades.',
@@ -304,9 +304,16 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
     ],[['Utility sink & brackets',1,320],['Faucet, drain & fittings',1,130],['Floor-to-ceiling cabinet',1,595],
       ['Fillers & removable shield',1,55],['Robot vacuum & compact dock',1,350,'set']],
     [['Sink plumbing',4,105,'hr'],['Dock outlet allowance',1,180]],[['Cabinet, sink & shield installation',5,55,'hr']]);
+    case 'removeChute':return guide('One chute across both rooms. Allowance assumes local repairs only.',[
+      'Mark the bedroom hatch and laundry outlet. Have a carpenter check the opening and plan the closure.',
+      'Remove the hatch, chute and slatted box. Keep the pantry and its doors in place.',
+      'Have the carpenter close the opening between floors and restore the subfloor and ceiling.',
+      'Match the bedroom floor and baseboard, then patch and paint both rooms.'
+    ],[['Protection & disposal',1,45],['Floor & ceiling patch materials',1,95],['Flooring, trim & paint',1,110]],
+    [['Carpenter · opening repair',3,85,'hr']],[['Removal & finishing',6,55,'hr']]);
     case 'primary':return guide('Built-ins, double vanity and a seated shower without a tub. Window enlargement and bedroom flooring are separate.',[
       'Pick the suite layout. Tape out the bed, wardrobe doors, vanity and a shower at least 4 × 4 ft. Check usable space with the seat deployed.',
-      'Confirm structure, chute, window, drain and vent routes. Approve the wall plan and order waterproofing, fittings and cabinetry.',
+      'Confirm structure, window, drain and vent routes. Approve the wall plan and order waterproofing, fittings and cabinetry.',
       'Keep the guest bath available. Arrange safe removal, finish framing and seat backing, then inspect rough plumbing and wiring.',
       'Have the installer build the shower slope, integrate the seat and waterproof the full assembly. Document the water test before tile.',
       'Set tile and finish joints. Measure for glass after finishes. Fit the vanity, sinks and lights, then install glass and accessible built-ins.',
