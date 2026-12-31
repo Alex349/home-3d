@@ -60,6 +60,7 @@ const outdoorSite=(()=>{
     patio:['Patio & steps',-2.62,1.08,1.24,[-4,0,-26],[39,12,6]],
     side:['Kitchen side ramp',-.55,.72,1.09,[-28,0,-19],[3,14,28]],
     ramp:['Garage side ramp',1.04,.67,1.09,[42,0,-9],[58,17,39]],
+    storage:['Attached shed',1.36,.23,1.15,[46,-.24,18.35],[53,7.65,31.65]],
     shed:['Shed & footbridge',-.43,1.12,1.31,[30,1,-30],[55,13,-7]],
     wells:['Window wells',2.26,.79,1.18,[27,1,-4],[51,10,14]],
     service:['Family room & AC units',2.35,.51,1.18,[22,1,-5],[52,13,15]]
@@ -78,6 +79,7 @@ const outdoorSite=(()=>{
     patio:[[15.24,4.78,-5.68],[23.85,1.97,-8.64]],
     side:[[-7.5,4.99,27],[-10.4,4.9,1]],
     ramp:[[51.7,4.98,43],[47.6,5.25,21]],
+    storage:[[54.1,3.55,25.1],[46.5,3.22,25]],
     shed:[[31,8.1,-10.42],[42.5,4.45,-17.5]],
     wells:[[52,8.13,10],[45.4,2.5,9.5]],
     service:[[39,8.13,-6],[29,5.9,2.6]]
@@ -226,7 +228,7 @@ const outdoorSite=(()=>{
     map.anisotropy=4;
     return swatches[name]=map;
   }
-  function make({T,group,materials,box,pipe,cylinder,surfaceUV,state,wells,garageFloor}){
+  function make({T,group,materials,box,pipe,cylinder,arrange,surfaceUV,state,wells,garageFloor}){
     const frontLow=garageFloor-.15;
     let seed=27;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -241,7 +243,7 @@ const outdoorSite=(()=>{
       blueFir:0x3c726c,blueTip:0x50837a,pillar:0x628d3e,limeTip:0x82a94d,grille:0x293536,
       compressor:0x758082,hp:0xe7e6d9,accentAC:0xd8a25a,wire:0xffffff,fieldstone:0xb6ae98,rail:0x89928a
     }))color(key,hex);
-    const service=['service','wells'].includes(state.outdoors),sideView=state.outdoors==='side',rampView=state.outdoors==='ramp';
+    const service=['service','wells'].includes(state.outdoors),sideView=state.outdoors==='side',rampView=['ramp','storage'].includes(state.outdoors);
     if(state.photos){
       for(const k of ['turf','sod'])materials[k].map=finish(T,'grass');
       for(const k of ['blueFir','blueTip','pillar','limeTip','leaf','shade','sage'])materials[k].map=finish(T,'foliage');
@@ -449,7 +451,8 @@ const outdoorSite=(()=>{
       }
     }
     fence([[-9.6,35],[-21.4,7],[-26.5,-5],[-28,-13],[-31.53,-33],[-32.6,-39],[-34,-47]]);
-    fence([[55.1,28],[57.6,16],[61.8,-5],[65.1,-21],[67.45,-33],[68.95,-41],[69.8,-45]]);
+    const sideFence=[[55.1,28],[57.6,16],[61.8,-5],[65.1,-21],[67.45,-33],[68.95,-41],[69.8,-45]];
+    fence(state.outdoors==='storage'?sideFence.slice(1):sideFence);
     function wallCourses(y,h,course){
       const n=Math.ceil(h/.48);
       for(let i=0;i<n;i++)course(1.12,h/n-.018,i%2?'stone':'fieldstone',y+h/n*i);
@@ -750,15 +753,32 @@ const outdoorSite=(()=>{
     const binBack=29.6,woodShedZ=binBack-9.2;
     materials.shedBoards=materials.siding.clone();
     materials.shedBoards.color.multiplyScalar(.69);
-    box(46.36,woodShedZ,2.95,9.2,7-low,'shedBoards',low);
+    box(46.36,woodShedZ,.14,9.2,7-low,'shedBoards',low);
+    box(46.5,woodShedZ+.14,2.8,8.92,.12,'wood',low);
+    for(const z of [woodShedZ,binBack-.14])box(46.5,z,2.81,.14,7-low,'shedBoards',low);
+    for(const x of [46.51,49.13])box(x,woodShedZ+.14,.17,8.92,.2,'wood',6.68);
+    for(const z of [woodShedZ+.15,binBack-.34])box(46.51,z,.19,.19,6.8,'wood',low+.12);
+    for(const z of [woodShedZ+.32,binBack-.44])for(const y of [.12,3.2,6.5])
+      box(46.54,z,2.58,.12,.15,'wood',y);
+    box(46.5,woodShedZ+.14,2.8,8.92,.12,'wood',6.88);
     for(const z of [woodShedZ,binBack])
       slope([[46.36,7,z],[46.36,7.37,z],[49.31,7,z]],'shedBoards');
     box(46.36,woodShedZ+.01,.06,9.18,.37,'shedBoards',7);
     box(46.18,woodShedZ-.22,3.4,9.64,.22,'shingles',7.17).rotation.z=-.125;
     box(49.45,woodShedZ-.20,.12,9.60,.18,'eave',6.94);
-    for(let i=0;i<=18;i++)box(49.3,woodShedZ+.06+.5*i,.06,.06,7.12,'shedBoards',low);
-    for(const z of [woodShedZ+.06,binBack-.5])for(const y of [1.04,5.83])box(49.35,z,.06,.44,.12,'iron',y);
-    for(const z of [woodShedZ+4.36,woodShedZ+4.74])box(49.36,z,.09,.08,.42,'steel',3.12);
+    for(const side of [1,-1]){
+      const hinge=side===1?woodShedZ+.14:binBack-.14;
+      arrange(49.26,hinge,state.outdoors==='storage'?side*2:0,()=>{
+        const start=side===1?0:-4.45;
+        box(-.06,start,.11,4.45,7,'shedBoards',low+.1);
+        for(let i=0;i<9;i++)box(.05,start+.05+i*.53,.055,.06,7,'shedBoards',low+.1);
+        for(const y of [1.04,5.83]){
+          box(.105,side===1?0:-.44,.06,.44,.12,'iron',y);
+          box(-.15,start+.05,.09,4.35,.17,'wood',y);
+        }
+        box(.105,side*4.23-.04,.09,.08,.42,'steel',3.12);
+      }).name='Attached shed door';
+    }
 
     materials.fenceBoards=materials.siding.clone();
     materials.fenceBoards.color.multiply(new T.Color(.77,1.03,1.25));

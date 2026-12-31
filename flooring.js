@@ -1,17 +1,17 @@
 const mainFloors={
   existing:{name:'Current floors',note:'Mixed finishes from the listing'},
-  oak:{name:'Honey oak',note:'8 × 48″ wood-look porcelain',caseFt:13.09,price:33.62,grout:200,rate:8,color:'#dca56a'},
-  walnut:{name:'Smoked walnut',note:'8 × 48″ wood-look porcelain',caseFt:13.09,price:60,grout:200,rate:8,color:'#93624a'},
-  parquet:{name:'Teak parquet',note:'MCM · 6 × 24″ basketweave porcelain',caseFt:12,price:72,grout:155,rate:11,color:'#b9743e'},
-  terrazzo:{name:'Ivory terrazzo',note:'MCM · 24 × 24″ porcelain',caseFt:15.21,price:114.68,grout:460,rate:9},
-  stella:{name:'Atomic star',note:'MCM · 9¾″ patterned porcelain',caseFt:10.88,price:127.62,grout:155,rate:12}
+  oak:{name:'Honey oak',label:'Daltile Suttongrove Oak',product:337962082,note:'8 × 48″ wood-look porcelain',caseFt:13.09,price:33.62,grout:200,rate:8,color:'#dca56a'},
+  walnut:{name:'Smoked walnut',label:'Ivy Hill Basswood Walnut',product:316684783,note:'8 × 48″ wood-look porcelain',caseFt:15.49,price:123.15,grout:200,rate:8,color:'#93624a'},
+  parquet:{name:'Teak parquet',label:'Florida Tile Tahoe Cedar Brown',product:322719066,match:'Cedar substitute. Dry-fit the basketweave first.',note:'MCM · 6 × 24″ basketweave porcelain',caseFt:14,price:32.06,grout:155,rate:11,color:'#b9743e'},
+  terrazzo:{name:'Ivory terrazzo',label:'Daltile Outlander Sterling',product:333630567,match:'Greyer than the preview.',note:'MCM · 24 × 24″ porcelain',caseFt:15.21,price:114.68,grout:460,rate:9},
+  stella:{name:'Atomic star',label:'Merola Cassis Stella Black',product:317210997,note:'MCM · 9¾″ patterned porcelain',caseFt:10.88,price:127.62,grout:155,rate:12}
 };
 
 const woodFloors={
-  knightsbridge:{name:'Knightsbridge walnut',type:'Engineered',width:5,thickness:'⅜″',caseFt:19.7,price:64.78,product:333423663,color:'#905c40',rate:4},
-  whiteOak:{name:'Natural white oak',type:'Engineered',width:7.5,thickness:'⅜″',caseFt:42.948,price:128.41,product:329987531,color:'#d3b186',rate:5},
-  gunstock:{name:'Gunstock oak',type:'Solid',width:2.25,thickness:'¾″',caseFt:20,price:95.80,product:206213570,color:'#b56937',rate:6},
-  maple:{name:'Natural maple',type:'Solid',width:3.25,thickness:'¾″',caseFt:22,price:158.33,product:204468638,color:'#e8c68c',rate:6}
+  knightsbridge:{name:'Knightsbridge walnut',label:'Home Decorators Collection Knightsbridge Walnut',type:'Engineered',width:5,thickness:'⅜″',caseFt:19.7,price:64.78,product:333423663,color:'#905c40',rate:4},
+  whiteOak:{name:'Natural white oak',label:'Home Decorators Collection Natural White Oak',type:'Engineered',width:7.5,thickness:'⅜″',caseFt:42.948,price:128.41,product:329987531,color:'#d3b186',rate:5},
+  gunstock:{name:'Gunstock oak',label:'Bruce Plano Gunstock Oak',type:'Solid',width:2.25,thickness:'¾″',caseFt:20,price:95.80,product:206213570,color:'#b56937',rate:6},
+  maple:{name:'Natural maple',label:'Bruce American Originals Country Natural Maple',type:'Solid',width:3.25,thickness:'¾″',caseFt:22,price:158.33,product:204468638,color:'#e8c68c',rate:6}
 };
 const woodLabel=f=>f.type+' · '+f.width+'″';
 const courses=f=>Math.round(96/f.width);

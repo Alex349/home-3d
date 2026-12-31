@@ -1,3 +1,15 @@
+const garageCharger=bay=>({
+  x:bay==='middle'?36.65:bay==='right'?45.16:27.43,
+  z:35.35,inward:bay==='middle'?0:bay==='right'?-1:1
+});
+
+const openerCenter=bay=>bay==='right'?41:31.98;
+const garageBatteries=size=>[29,38.2,43.35].slice(0,batterySizes[size]?.count||0);
+const shedBatteries=size=>{
+  const n=batterySizes[size]?.count||0;
+  return Array.from({length:n},(_,i)=>25+(i-(n-1)/2)*(n===2?5:2.83));
+};
+
 function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,floorShade,overhead,state,placement,garageZ,garageFloor}){
   const close=state.room===id||id==='family-room'&&state.level==='family';
   const pi=Math.PI;
@@ -371,15 +383,83 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
       for(const y of [garageFloor,underside-.13])box(-.22,-.22,.44,.44,.085,'steel',y);
     });
     box(27.05,15.92,18.38,.076,underside-garageFloor,'garageBrick',garageFloor).name='Garage brick wall';
+    const span=38.1-beamZ,rise=4.45;
+    const roofY=z=>8.04+rise*(38.1-z)/span;
+    if(state.evCharger!=='existing'){
+      const {x,z,inward}=garageCharger(state.evCharger);
+      part('EV charger',x,z,g=>{
+        const center=.59*inward,base=roofY(z)-.96;
+        const led=tint('chargerLight','appliance','#44efb0');
+        led.emissive.set('#16ac72');
+        tint('chargerShell','appliance','#f4f5f2');
+        for(const dz of [-.34,.34]){
+          const top=roofY(z+dz)-.05;
+          box(center-.59,dz-.07,1.18,.14,.064,'steel',top-.056).rotation.x=Math.atan2(rise,span);
+          for(const side of [-.46,.46])cylinder(center+side,dz,.047,top-base-.63,'iron',base+.59);
+        }
+        fabric(center,0,1.45,1.07,.63,'motor',base,.12);
+        fabric(center,0,1.47,1.09,.43,'chargerShell',base+.115,.1);
+        fabric(center,-.548,.69,.036,.13,'motor',base+.26,.018);
+        box(center-.265,-.57,.53,.009,.045,'chargerLight',base+.304);
+        const bolt=new T.Shape();
+        bolt.moveTo(.031,.18);
+        for(const [x,y] of [[-.109,-.014],[0,-.014],[-.036,-.16],[.113,.049],[.015,.049]])bolt.lineTo(x,y);
+        mesh(g,new T.ShapeGeometry(bolt),'chargerShell',center,base-.004,0).rotation.x=pi/2;
+        cylinder(0,0,.115,.09,'steel',base-.083);
+        cylinder(0,0,.075,.13,'motor',base-.19);
+        const grip=garageFloor+3.65;
+        cylinder(0,0,.036,base-.18-grip,'motor',grip);
+        oval(g,'motor',0,grip+1.1,0,.106,.132,.106);
+        cylinder(0,0,.109,.052,'chargerLight',grip+1.074);
+        arrange(0,0,inward?inward*(pi/2+.28):pi*.7,()=>{
+          cylinder(0,0,.065,.22,'motor',grip+.48);
+          for(let i=0;i<4;i++)cylinder(0,0,.073,.018,'iron',grip+.5+i*.047);
+          pipe([0,grip+.49,0],[0,grip,.14],.097,'motor');
+          pipe([0,grip+.46,.008],[0,grip+.14,.1],.102,'chargerShell');
+          fabric(0,.21,.255,.42,.248,'chargerShell',grip-.124,.105);
+          pipe([0,grip,.31],[0,grip,.55],.13,'motor');
+          pipe([0,grip,.39],[0,grip,.425],.134,'chargerLight');
+          if(close){
+            pipe([0,grip,.549],[0,grip,.557],.106,'steel');
+            for(const [dx,dy,r] of [[-.046,.038,.031],[.046,.038,.031],[0,-.058,.026],[-.066,-.029,.014],[.066,-.029,.014]])
+              pipe([dx,grip+dy,.556],[dx,grip+dy,.56],r,'motor');
+          }
+          fabric(0,.27,.104,.23,.049,'motor',grip+.115,.022);
+        });
+      });
+    }
     cylinder(33.95,16.24,.095,4.26-garageFloor,'appliance',garageFloor);
     pipe([33.95,4.25,16.24],[33.95,4.25,15.98],.095,'appliance');
     box(35.61,16.05,.59,.24,.99,'steel',3.31);
     box(35.68,16.3,.44,.03,.55,'motor',3.57);
     tint('garagePeg','pegboard','#c58747');
     box(45.28,19.35,.105,7.46,1.6,'garagePeg',3.94);
+    const selected=state.opener==='existing'?null:openerCenter(state.openerBay);
+    if(selected!==null){
+      const camera=state.opener==='B5330',dual=state.opener==='B4210';
+      tint('openerCase','appliance',camera?'#262e38':'#1c4c7a');
+      tint('openerLens','appliance','#fffae2');
+      part('Garage opener',selected,27.7,g=>{
+        g.userData.model=state.opener;
+        fabric(0,0,1.17,1.52,.59,'openerCase',6.86,.105);
+        fabric(0,0,1.19,1.55,.13,'motor',7.37,.05);
+        for(const end of dual?[-1,1]:[1])fabric(0,end*.77,1.05,.29,.45,'openerLens',6.9,.095);
+        for(const side of [-1,1]){
+          box(side*.41-.035,-.16,.07,.17,.33,'steel',7.49);
+          for(let i=0;i<5;i++)box(side*.586-.01,-.38+i*.115,.02,.048,.19,'motor',7.03);
+        }
+        if(camera){
+          fabric(0,.48,.34,.34,.23,'motor',6.68,.065);
+          pipe([0,6.78,.62],[0,6.78,.69],.09,'steel');
+          pipe([0,6.78,.69],[0,6.78,.71],.066,'ovenGlass');
+        }
+        box(-.061,.72,.122,9.36,.13,'iron',7.13);
+        box(-.127,1.66,.254,.41,.128,'steel',7);
+        pipe([0,7.01,1.88],[0,6.02,1.88],.012,'motor');
+        fabric(0,1.88,.23,.065,.115,'entryRed',5.93,.03);
+      });
+    }
     if(!close)return;
-    const span=38.1-beamZ,rise=4.45;
-    const roofY=z=>8.04+rise*(38.1-z)/span;
     overhead(false,()=>{
       box(27.05,beamZ-.18,18.31,.34,.56,'loft',underside-.54);
       part('Overhead storage',0,0,()=>{
@@ -403,11 +483,13 @@ function furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials:m,arrange,f
         slope.rotation.x=-.22;
       });
       part('Garage door hardware',0,0,g=>{
-        for(const [mid,half] of [[31.98,4.22],[41,3.89]]){
-          box(mid-.56,26.89,1.12,1.49,.68,'motor',6.82);
-          box(mid-.49,28.38,.98,.18,.53,'appliance',6.91);
-          box(mid-.066,28.19,.132,9.59,.122,'iron',7.14);
-          for(const x of [mid-.4,mid+.4])box(x,27.4,.056,.16,roofY(27.4)-7.47,'steel',7.47);
+        for(const [mid,half] of [[openerCenter('left'),4.22],[openerCenter('right'),3.89]]){
+          if(mid!==selected){
+            box(mid-.56,26.89,1.12,1.49,.68,'motor',6.82);
+            box(mid-.49,28.38,.98,.18,.53,'appliance',6.91);
+            box(mid-.066,28.19,.132,9.59,.122,'iron',7.14);
+            for(const x of [mid-.4,mid+.4])box(x,27.4,.056,.16,roofY(27.4)-7.47,'steel',7.47);
+          }
           for(const side of [-1,1]){
             const x=mid+side*half;
             box(x-.04,37.52,.09,.14,6.75-garageFloor,'steel',garageFloor);

@@ -239,21 +239,26 @@
     </details>
     </div>
   </section>
+  <div id="hm-basement-views" class="viz-row" role="group" aria-label="Basement viewpoints" hidden>
+    <button type="button" class="btn" id="hm-furnace-side">Furnace side</button>
+    <button type="button" class="btn" id="hm-service-gap">Service gap</button>
+    <button type="button" class="btn" id="hm-heater-wall">Heater wall</button>
+    <button type="button" class="btn" id="hm-erv-close">Shelf wall</button>
+  </div>
   <div id="hm-erv-tools" hidden>
     <div class="viz-row">
       <label class="form-check" id="hm-duct-toggle"><input class="form-check-input" id="hm-ducts" type="checkbox"><span class="form-check-label">Show duct routes</span></label>
       <span id="hm-erv-name" class="text-small">Broan B130E65RT</span>
       <label class="form-check" id="hm-erv-access-label"><input class="form-check-input" id="hm-erv-access" type="checkbox"><span class="form-check-label">Clearance guides</span></label>
-      <button type="button" class="btn" id="hm-erv-close">View heater wall</button>
     </div>
     <details id="hm-erv-adjust">
       <summary class="cursor-interaction">Adjust position</summary>
       <div class="viz-controls">
-        <label class="form-label">Gap from heater base <output id="hm-erv-gap-value" class="tabular-nums" for="hm-erv-gap"></output>
-          <input type="range" class="form-range" min="4" max="38" id="hm-erv-gap">
+        <label class="form-label">Gap from rear wall <output id="hm-erv-setback-value" class="tabular-nums" for="hm-erv-setback"></output>
+          <input type="range" class="form-range" min="18" max="22" id="hm-erv-setback">
         </label>
         <label class="form-label">Bottom above floor <output id="hm-erv-bottom-value" class="tabular-nums" for="hm-erv-bottom"></output>
-          <input type="range" class="form-range" min="18" max="56" id="hm-erv-bottom">
+          <input type="range" class="form-range" min="34" max="43" id="hm-erv-bottom">
         </label>
       </div>
       <p class="text-small">21″ wide × 16⅛″ deep × 21½″ high with four 5″ top ports · Main floor + family room, 1,286 sq ft · ≈60 CFM estimate</p>
@@ -274,7 +279,7 @@
       <button type="button" class="btn" id="hm-route-4"><span class="hm-key">4</span>Outdoor exhaust</button>
     </div>
     <p class="text-small" id="hm-duct-info" aria-live="polite"></p>
-    <button class="btn" type="button" id="hm-duct-position" hidden>Use 24″ gap and 32″ height</button>
+    <button class="btn" type="button" id="hm-duct-position" hidden>Use 20″ gap and 34″ height</button>
   </div>
 
   <section id="hm-tools" aria-label="Model controls">

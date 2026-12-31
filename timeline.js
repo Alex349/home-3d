@@ -2,7 +2,7 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
   const phases=[
     ['Preparation','checks','air','removeChute'],
     ['Roof','exterior','soffits','ridgeVent'],
-    ['Services','heat','erv','atticErv','hood','fire','softener','fans'],
+    ['Services','heat','erv','atticErv','hood','fire','softener','fans','evCharger','backupBattery'],
     ['Exterior','openings','siding','attic','garage-roof','solar'],
     ['Interiors','primary','guest','entry','kitchen','paint','flooring','upstairs','family'],
     ['Fit-out','oak-wall','entryBench','laundry','laundry-storage','opener','bonus','sauna'],
@@ -23,15 +23,17 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
     <button id="hm-end-preview" aria-label="Return to my view" title="Return to my view" hidden>${glyph('M6 6l12 12M18 6L6 18')}</button>
   </div>
   <div class="tl-strip">
+    <div class="tl-progress" aria-hidden="true"></div>
     <div class="tl-markers"></div>
     <input id="hm-sequence" type="range" aria-label="Renovation progress" min="0" step="1">
   </div>
   <div class="tl-tip" hidden></div>`;
   const strip=dock.querySelector('.tl-strip'),marks=dock.querySelector('.tl-markers'),tip=dock.querySelector('.tl-tip');
+  const fill=strip.querySelector('.tl-progress');
   const caption=dock.querySelector('b'),detail=dock.querySelector('small');
   const slider=by('sequence'),prev=by('prev-step'),next=by('next-step'),exit=by('end-preview');
   const play=by('play'),animate=by('animate'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let steps=[],index=0,preview=false,playing=false,timer=0,pending=0,crew=null,deliveryAt=0;
+  let steps=[],index=0,preview=false,playback=null,pending=0,crew=null,deliveryAt=0;
   const deliveries=new Set(['heat','fire','openings','siding','solar','primary','kitchen','flooring','upstairs','oak-wall','entryBench','laundry','sauna','gate']);
   const estimateOnly=r=>r.id!=='openings'&&!Object.keys(upgrades.designChange(r.id,null)).length;
   const name=r=>r?upgrades.title(r):'Before';
@@ -51,11 +53,17 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
     if(r.id==='siding'&&has('openings'))return 'After window flashing and exterior vents';
     if(r.id==='attic')return 'Air-seal and clear vent paths before insulation';
     if(r.id==='solar')return 'After roof repairs';
+    if(r.id==='evCharger'&&has('garage-roof'))return 'Route the circuit before garage insulation';
+    if(r.id==='backupBattery')return has('solar')?'Coordinate backup controls with solar':'Review essential circuits and garage access';
     if(r.id==='laundry'&&has('flooring'))return 'After the new tile';
     if(r.id==='paint'&&has('guest'))return 'Check for paint already in the bath scope';
     if(r.id==='exterior')return 'Roof work first · garden work last';
     if(r.id==='removeChute')return 'Before bedroom and laundry finishes';
     return r.phase;
+  }
+  function progress(){
+    const fraction=playback&&!reduced.matches?playback.elapsed/playback.duration:1;
+    fill.style.width=(steps.length?(index-1+fraction)/steps.length*100:0)+'%';
   }
   function controls(){
     const r=steps[index-1],n=steps.length;
@@ -65,14 +73,14 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
     caption.title=caption.textContent;detail.title=detail.textContent;
     prev.disabled=!index;next.disabled=index===n;exit.hidden=!preview;
     slider.value=index;slider.setAttribute('aria-valuetext',title+' · '+index+' of '+n);
-    strip.style.setProperty('--progress',(n?index/n*100:0)+'%');
+    progress();
     for(const [i,m] of [...marks.children].entries()){
       m.classList.toggle('passed',i<index);
       if(i===index)m.setAttribute('aria-current','step');else m.removeAttribute('aria-current');
     }
     density();
-    const running=playing||!!crew;
-    by('stage').classList.toggle('tl-playing',running);
+    const running=playback&&!playback.paused;
+    by('stage').classList.toggle('tl-playing',!!playback);
     play.innerHTML=running?glyph('M8 5v14M16 5v14'):playIcon;
     play.title=running?'Pause':'Play renovation plan';
     play.setAttribute('aria-label',play.title);
@@ -85,11 +93,12 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
   }
   function view(i,before=false,shot){
     const r=steps[i-1];
-    paint(before?i-1:i,r?(locations[r.id]||r.rooms[0]):'house',r?.id==='ridgeVent'||r?.id==='soffits',shot);
+    const storage=r?.id==='backupBattery'&&model.state.batteryLocation==='shed';
+    paint(before?i-1:i,storage?'outdoors/storage':r?(locations[r.id]||r.rooms[0]):'house',r?.id==='ridgeVent'||r?.id==='soffits',shot);
   }
   function stop(settle=false){
-    clearTimeout(timer);cancelAnimationFrame(pending);
-    playing=false;deliveryAt=0;
+    cancelAnimationFrame(pending);
+    playback=null;deliveryAt=0;
     if(crew){
       const {shot}=crew;
       crew.dispose();crew=null;
@@ -101,31 +110,56 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
     if(!preview)return;
     stop();model.endStage();preview=false;index=steps.length;controls();
   }
-  function advance(){
-    crew=null;
-    if(index===steps.length)playing=false;
-    if(playing)timer=setTimeout(()=>show(index+1,true),animate.checked?950:1900);
-    controls();
+  function frame(now){
+    const p=playback;
+    if(p.last!==null)p.elapsed=Math.min(p.duration,p.elapsed+Math.max(0,now-p.last));
+    p.last=now;
+    if(crew){
+      if(crew.frame(p.elapsed))p.last=performance.now();
+      if(p.elapsed>=crew.duration){crew.dispose();crew=null;}
+      model.renderFrame();
+    }
+    if(p.elapsed===p.duration){
+      playback=null;
+      if(p.next)show(index+1,true,true);
+      else controls();
+    }else{
+      progress();
+      pending=requestAnimationFrame(frame);
+    }
   }
-  function show(i,motion){
+  function show(i,motion,autoplay=false){
     index=i;preview=true;tip.hidden=true;
     if(i&&motion&&animate.checked){
-      const arrival=playing&&i===deliveryAt;
+      const arrival=autoplay&&i===deliveryAt;
       const shot={};
       crew=constructionCrew({model,id:steps[i-1].id,arrival,shot,
         driveway:()=>paint(i-1,'outdoors/front'),before:()=>view(i,true,shot),
-        after:estimateOnly(steps[i-1])?null:()=>view(i,false,shot),done:advance});
-      controls();
-    }else{view(i);advance();}
+        after:estimateOnly(steps[i-1])?null:()=>view(i,false,shot)});
+    }else view(i);
+    if(crew||autoplay){
+      const next=autoplay&&i<steps.length;
+      const duration=crew?crew.duration+(next?950:0):1900;
+      playback={elapsed:0,last:null,duration,next,paused:false};
+      pending=requestAnimationFrame(frame);
+    }
+    controls();
   }
   function seek(i){
     stop();show(i,true);
   }
   play.onclick=()=>{
-    if(playing||crew){stop(true);return;}
+    if(playback){
+      playback.paused=!playback.paused;
+      playback.last=null;
+      if(playback.paused)cancelAnimationFrame(pending);
+      else pending=requestAnimationFrame(frame);
+      controls();return;
+    }
+    cancelAnimationFrame(pending);
     const start=index===steps.length?1:index+1;
     deliveryAt=start===1&&steps.length>1?steps.findIndex(r=>deliveries.has(r.id))+1:0;
-    playing=true;show(start,true);
+    show(start,true,true);
   };
   prev.onclick=()=>{stop();show(index-1,false);};
   next.onclick=()=>seek(index+1);
@@ -170,7 +204,7 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
   for(const event of ['click','input','change'])panel.addEventListener(event,e=>{
     if(!e.target.closest('#hm-sheet-size'))restore();
   },true);
-  const interrupt=()=>{if(playing||crew)stop(true);};
+  const interrupt=()=>{if(playback)stop(true);};
   document.querySelector('#home-model .view-modes').addEventListener('click',e=>{
     if(!e.target.closest('#hm-in,#hm-out'))interrupt();
   },true);
@@ -178,11 +212,15 @@ function renovationTimeline({by,rows,upgrades,model,windowRequests}){
   return {refresh,selected:()=>steps.map(step=>rows.find(r=>r.id===step.id))};
 }
 
-function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
+function constructionCrew({model,id,arrival,shot,driveway,before,after}){
   const T=window.THREE,stage=document.getElementById('hm-stage');
   const street=z=>outdoorSite.grade(z)-.42;
   const roof=z=>16.68-(z-17.1)*8.15/22.75;
   const gateX=model.state.gate==='open'?26.9:14.65;
+  const {x:dropX,z:dropZ,inward}=garageCharger(model.state.evCharger);
+  const motorX=openerCenter(model.state.openerBay);
+  const storage=model.state.batteryLocation==='shed';
+  const cells=(storage?shedBatteries:garageBatteries)(model.state.backupBattery);
   const jobs={
     checks:[[[10,-12,3,1,1]],[[8,-11,.04,'measure']]],
     air:[[[19,2,2,1,4]],[[17,3,.06,'measure']]],
@@ -192,7 +230,7 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
       [[1.35,24,1.55,'drill'],[1.35,19,1.55,'hammer']]],
     ridgeVent:[[[11.5,20,1.25,16,.7,5.05]],[[13.5,22,4.48,'hammer'],[13.5,17,4.48,'drill']]],
     heat:[[[48.46,4.52,3.1,3.9,5.6,3]],[[50.7,1.8,3,'drill']]],
-    erv:[[[11.55,1.32,2,2.4,2.25,2.45],[11.55,1.6,3,2,2.9,4.55]],[[9.55,3.27,.07,'drill']]],
+    erv:[[[.94,1.105+model.state.erv.setback/12,1.5,1.9,2.15,model.state.erv.bottom/12],[.77,2.3,1.1,1.3,5.3]],[[2.5,3.69,.07,'drill']]],
     atticErv:[[[11.8,13.2,4,3,3.4,.1],[11.5,12.3,15,1.8,1.4,1.15],[5.6,21,1.4,19,1.7,.25]],
       [[14.9,15.5,.15,'drill']]],
     hood:[[[13.9,19.7,1.9,2.7,1.2,5.2]],[[10.85,20.2,.07,'drill']]],
@@ -220,7 +258,11 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     entryBench:[[[20.4,20.1,4.45,1.38,7.95]],[[19.2,22.9,.07,'drill']]],
     laundry:[[[2.24,1.92,4.16,3.45,7.94],[3.25,5.57,2.37,2.5,4.5]],[[2,7.72,.07,'drill']]],
     'laundry-storage':[[[3.48,6.63,1.9,2.18,5.25],[3.57,1.44,1.71,2.46,8]],[[1.7,8.17,.08,'drill']]],
-    opener:[[[36,31,2.3,11,1.26,7]],[[34,32,-.43,'drill']]],
+    opener:[[[motorX,28,1.8,2.9,1.24,6.5]],[[motorX+.78,28.75,-.43,'drill']]],
+    backupBattery:storage?[cells.map(z=>[46.85,z,.85,2,3.4,1.34]),cells.map(z=>[48.68,z-.36,-.11,'drill'])]:
+      [cells.map(x=>[x,16.34,2,.85,3.4,1]),cells.map(x=>[x+.42,18.15,-.43,'drill'])],
+    evCharger:[[[dropX+.59*inward,dropZ,1.6,1.2,1.1,8],[dropX+.1*inward,dropZ,.68,.46,5,3]],
+      [[dropX+1.65*(inward||1),dropZ-.83,-.43,'drill']]],
     bonus:[[[4,1,6.45,1.65,6.55],[4,4,6,5,2.5],[13.3,3,5,6,3.55]],[[4.8,6.84,.07,'drill'],[8.6,4.7,.07,'hammer']]],
     sauna:[[[8.14,8.84,4.5,2.94,4.05]],[[4.37,7.75,.07,'hammer']]],
     gate:[[[gateX,82,12.45,.86,4.64,street(82)]],[[gateX-2.5,83.9,street(83.9),'drill'],[gateX+2.5,83.9,street(83.9),'hammer']]],
@@ -348,7 +390,7 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     worker.name='Builder';
     const vest=index?teal:orange,hat=index?white:sun,skin=index?'#edab7b':'#a05b38';
     const low=['mallet','knife'].includes(type)||['solar','soffits','ridgeVent','upstairs','fire','sauna','laundry-storage'].includes(id);
-    const high=['opener','fans','garage-roof','hood','removeChute'].includes(id);
+    const high=['opener','fans','garage-roof','hood','removeChute','evCharger'].includes(id);
     const strike=type==='hammer'||type==='mallet';
     const [tx,tz,w,d]=closestZone(x,z);
     const dx=tx-x,dz=tz-z;
@@ -486,7 +528,8 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     };
   }
   const shadows=model.renderer.shadowMap,auto=shadows.autoUpdate;
-  let raf=0,started=0,drive,builders,dust,overview,close,revealed=false;
+  const travel=arrival?1630:0,workTime=inspection?2600:3600;
+  let drive,builders,dust,overview,close,revealed=false;
   function location(render){
     group.removeFromParent();
     shadows.autoUpdate=true;
@@ -506,6 +549,10 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     const [x,z,y]=crew[0], [cx,cz,,,h,base=.07]=closestZone(x,z);
     const target=new T.Vector3((x+cx)/2,(y+3+base+h*.5)/2,(z+cz)/2);
     if(id==='solar')target.set(34,12.7,29);
+    if(id==='backupBattery'){
+      if(storage)target.set(47.6,3.15,25);
+      else target.set((cells[0]+cells.at(-1))/2,2.45,17.1);
+    }
     if(id==='kitchen')target.set(7.8,3.7,21.5);
     if(id==='laundry')target.set(2.2,4,4.9);
     shot.target=target;
@@ -513,7 +560,6 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     const radius=Math.min(overview.top,(hedges?15:['solar','flooring','upstairs','siding'].includes(id)?13:id==='kitchen'?11:9)/Math.min(1,aspect));
     close.position.set(0,0,overview.position.distanceTo(target)).applyQuaternion(overview.quaternion).add(target);
     close.top=radius;close.bottom=-radius;close.right=radius*aspect;close.left=-close.right;
-    started=0;
   }
   function pose(t){
     if(!shot.orbit){
@@ -533,7 +579,6 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     dust?.move(t);
   }
   function dispose(){
-    cancelAnimationFrame(raf);
     group.removeFromParent();
     if(overview&&!shot.orbit)model.camera.copy(overview);
     shadows.autoUpdate=auto;
@@ -542,27 +587,21 @@ function constructionCrew({model,id,arrival,shot,driveway,before,after,done}){
     for(const paint of paints.values())paint.dispose();
     stage.classList.remove('tl-crew');
   }
-  function frame(now){
-    if(!started)started=now;
-    const t=Math.min(1,(now-started)/(drive?1630:inspection?2600:3600));
-    if(drive){
-      drive(t);
-      if(t>=1){work();pose(0);}
-    }else{
-      if(after&&!revealed&&t>=.5){
-        revealed=true;
-        location(after);
-        overview=model.camera.clone();
-        started+=performance.now()-now;
-      }
-      pose(t);
-      if(t>=1){dispose();model.renderFrame();done();return;}
+  function frame(elapsed){
+    if(elapsed<travel){drive(elapsed/travel);return false;}
+    let rebuilt=false;
+    if(drive){work();rebuilt=true;}
+    const t=Math.min(1,(elapsed-travel)/workTime);
+    if(after&&!revealed&&t>=.5){
+      revealed=true;
+      location(after);
+      overview=model.camera.clone();
+      rebuilt=true;
     }
-    model.renderFrame();
-    raf=requestAnimationFrame(frame);
+    pose(t);
+    return rebuilt;
   }
   stage.classList.add('tl-crew');
   if(arrival){location(driveway);drive=van();}else{work();pose(0);}
-  raf=requestAnimationFrame(frame);
-  return {dispose,shot};
+  return {dispose,shot,frame,duration:travel+workTime};
 }

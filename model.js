@@ -179,7 +179,7 @@
   const basementCamera={az:-.30,elev:.93,zoom:1.05};
   const mainCamera={az:-.42,elev:1.1,zoom:1};
   const ductCamera={az:-.55,elev:1.08,zoom:1};
-  const ervDefault={show:true,access:true,gap:24,bottom:32,ducts:true,trace:0,view:'overview'};
+  const ervDefault={show:true,access:true,setback:20,bottom:34,ducts:true,trace:0,view:'overview'};
   let state={schema:11,erv:{...ervDefault},level:'house',room:'',layout:'peninsula',suiteLayout:'existing',cut:true,spread:false,photos:true,az:.64,elev:.66,zoom:1.045,tool:'explore',selected:''};
   let timelineBase=null;
   state.floorFinish='existing';
@@ -187,6 +187,12 @@
   Object.assign(state,{dekton:'danae',hoodFinish:'existing',vanityFinish:'existing',familyCarpet:'existing'});
   state.wallHungToilet=false;
   state.entryBench=false;
+  state.evCharger='existing';
+  state.opener='existing';
+  state.openerBay='left';
+  state.backupBattery='existing';
+  state.batteryLocation='garage';
+  state.inverterLocation='panel';
   state.bonusLayout='studio';
   const laundryLayouts={
     ge:{name:'GE Profile',width:28,height:79.5,depth:34,rear:6,open:56.5},
@@ -417,6 +423,12 @@
     state.vanityFinish=['sage','walnut'].includes(p.vanityFinish)?p.vanityFinish:'existing';
     state.wallHungToilet=p.wallHungToilet===true;
     state.entryBench=p.entryBench===true;
+    state.evCharger=['left','middle','right'].includes(p.evCharger)?p.evCharger:'existing';
+    state.opener=Object.hasOwn(garageOpeners,p.opener)?p.opener:'existing';
+    state.openerBay=p.openerBay==='right'?'right':'left';
+    state.backupBattery=Object.hasOwn(batterySizes,p.backupBattery)?p.backupBattery:'existing';
+    state.batteryLocation=p.batteryLocation==='shed'?'shed':'garage';
+    state.inverterLocation=p.inverterLocation==='garage'?'garage':'panel';
     state.familyCarpet=['oat','moss'].includes(p.familyCarpet)?p.familyCarpet:'existing';
     state.bonusLayout=p.bonusLayout==='existing'?'existing':'studio';
     state.laundryLayout=Object.hasOwn(laundryLayouts,p.laundryLayout)?p.laundryLayout:'ge';
@@ -447,7 +459,7 @@
     state.erv={...ervDefault,show:p.erv?.show!==false,access:p.erv?.access!==false,ducts:p.erv?.ducts!==false};
     if([1,2,3,4].includes(p.erv?.trace))state.erv.trace=p.erv.trace;
     if(['taps','outside'].includes(p.erv?.view))state.erv.view=p.erv.view;
-    for(const key of ['gap','bottom']){
+    for(const key of ['setback','bottom']){
       const slider=el('erv-'+key);
       if(Number.isFinite(p.erv?.[key]))state.erv[key]=clamp(Math.round(p.erv[key]),+slider.min,+slider.max);
     }
@@ -493,10 +505,13 @@
       laundry:laundryLayouts[state.laundryLayout].name,
       laundryStorage:state.laundryLayout!=='existing'&&state.laundryStorage,
       laundryChute:!state.removeChute,
+      evCharger:state.evCharger==='existing'?'Off':state.evCharger==='middle'?'Shared ceiling drop between garage doors':state.evCharger+' garage bay, ceiling drop near door',
+      backupBattery:state.backupBattery==='existing'?'Off':batterySizes[state.backupBattery].name+' · '+state.batteryLocation,
+      solarInverter:state.solar?solarInverters[state.solarInverter||'hybrid'].name+' · '+state.inverterLocation:'Off',
       outdoors:{view:outdoorSite.views[state.outdoors]?.[0]||'Off',system:outdoorSite.systems[state.system][0],privacy:state.privacy,frontExtension:state.wrap,frontGate:state.gate,spacingFeet:state.spacing,garageSolar:state.solar?outdoorSite.solarSize(state.panels):'Off'},
       atticErv:{shown:state.atticErv,area:'Second floor',routing:'Proposed dedicated bedroom supplies and hall extract'},
-      erv:{model:'Broan B130E65RT',shown:state.erv.show,heaterGapIn:state.erv.gap,bottomIn:state.erv.bottom,area:'Main and family room, 1286 sq ft. Placement concept only.',
-        routing:state.erv.show&&state.erv.ducts?'Proposed Broan T-4, assumed return taps, side intake and rear exhaust. Verify on site.':'Off',highlight:state.erv.trace}},
+      erv:{model:'Broan B130E65RT',shown:state.erv.show,rearWallGapIn:state.erv.setback,bottomIn:state.erv.bottom,area:'Main and family room, 1286 sq ft. Placement concept only.',
+        routing:state.erv.show&&state.erv.ducts?'Proposed Broan T-4, assumed return taps, intake through the left pane beside the water heater, exhaust left of the furnace.':'Off',highlight:state.erv.trace}},
     privateContent:{...state,erv:{...state.erv},utilityEye:!!inside?.utilityEye,suiteFurniture}
   };}
   const saved=null;
@@ -1062,7 +1077,13 @@
       const lintel=head+(sideDoor ? .18 : jamb ? .12 : 0);
       add(lo-jamb,hi+jamb,lintel,height);
       if(activeLevel==='bedrooms'&&type==='door')for(const part of group.children.slice(startHeader))part.userData.doorHeader=true;
-      if(resize&&!preview.existing){
+      const inlet=activeLevel==='basement'&&type==='hopper'&&z1===z2&&state.erv.show&&!openingView;
+      if(inlet){
+        const mid=(lo+hi)/2;
+        windowIntake=[(lo+mid)/2,FINISHED_FLOOR+(head+sill)/2,-.402];
+        add(lo,mid,sill,head,'steel',.124);
+      }
+      if(resize&&!preview.existing&&!inlet){
         proposalFrame(add,preview,lo,hi,sill,head,thick);
         cursor=hi;continue;
       }
@@ -1157,13 +1178,14 @@
       }
       if(type==='hopper'||type==='picture'){
         const hopper=type==='hopper',frame=hopper?'iron':'darkTrim';
-        add(lo,hi,sill,head,hopper?'powderBlue':'glass',.04);
-        for(const y of [sill,head-.105])add(lo,hi,y,y+.105,frame,thick+.085);
-        for(const x of [lo,hi-.10])add(x,x+.10,sill+.105,head-.105,frame,thick+.085);
+        const trimless=inlet&&preview?.trimless,t=trimless?.066:.105,side=trimless?.066:.10,depth=trimless?.18:thick+.085;
+        add(inlet?(lo+hi)/2:lo,hi,sill,head,hopper&&!trimless?'powderBlue':'glass',.04);
+        for(const y of [sill,head-t])add(lo,hi,y,y+t,frame,depth);
+        for(const x of [lo,hi-side])add(x,x+side,sill+t,head-t,frame,depth);
         if(hopper){
           const mid=(lo+hi)/2;
           add(mid-.032,mid+.032,sill,head,'steel',.16);
-          add(mid-.08,mid+.08,sill+.09,sill+.23,'iron',.32);
+          if(!trimless)add(mid-.08,mid+.08,sill+.09,sill+.23,'iron',.32);
         }else{
           for(const t of [.25,.75])add(lo+(hi-lo)*t-.07,lo+(hi-lo)*t+.07,sill+.105,head-.105,frame,thick+.04);
           for(let i=1;i<5;i++){
@@ -1854,17 +1876,19 @@
     }
     light.castShadow=false;
   }
-  const tankX=7.68,tankZ=1.6,tankBase=1.02,trunkBottom=6.68,ervBack=.275;
+  const tankX=7.68,tankZ=1.6,tankBase=1.02,trunkBottom=6.68,ervBack=.275,rearWall=.23;
   const broan={width:21,depth:16.125,body:18.75,height:19.125,top:21.5,service:8};
   function ervPosition(){
-    return [tankX+tankBase+state.erv.gap/12,FINISHED_FLOOR+state.erv.bottom/12,ervBack];
+    return [ervBack,FINISHED_FLOOR+state.erv.bottom/12,rearWall+(state.erv.setback+broan.width)/12];
   }
   const portCenters=[[6.75,11.125],[16.875,3.6875],[6.375,3.6875],[16.5,11.125]];
-  const ductViews={overview:ductCamera,taps:{az:.49,elev:.96,zoom:1},outside:{az:2.32,elev:.36,zoom:1}};
+  const ductViews={overview:ductCamera,taps:{az:.49,elev:.96,zoom:1},outside:{az:Math.PI-.16,elev:.19,zoom:1}};
+  const returnFace=4.68,freshTap=[6.18,7.04,returnFace],staleTap=[9.93,7.04,returnFace];
   const routeEnabled=()=>!openingView&&state.level==='basement'&&state.erv.show&&state.erv.ducts;
-  const routable=()=>state.erv.gap>=21&&state.erv.gap<=27&&state.erv.bottom<=34;
+  const routable=()=>state.erv.bottom<=37;
   const routePreview=()=>routeEnabled()&&routable();
-  let routing=null;
+  const rearExhaust=[.58,7.13,-.57];
+  let routing=null,windowIntake,ervHoods;
   function ductCurve(points){
     const path=new T.CurvePath(),v=points.map(a=>new T.Vector3(...a));
     let start=v[0];
@@ -1880,15 +1904,19 @@
   }
   function makeRouting(){
     const [x,y,z]=ervPosition(),parent=group;
-    const ports=portCenters.map(([u,v])=>[x+u/12,y+broan.top/12,z+v/12]);
+    const ports=portCenters.map(([u,v])=>[x+v/12,y+broan.top/12,z-u/12]);
     const [intake,fresh,stale,exhaust]=ports;
+    const [wx,wy]=windowIntake,[fx,fy]=rearExhaust;
     const paths=[
-      [intake,[intake[0],5.33,intake[2]],[intake[0],5.33,2.43],[12.95,5.33,2.43],[14.09,7.02,2.43],[18.35,7.02,2.43],[18.35,7.02,10.46],[21.47,7.02,10.46],[21.47,11.55,10.46],[22.83,11.55,10.46]],
-      [fresh,[fresh[0],6.22,fresh[2]],[fresh[0],6.22,2.90],[10.64,6.22,4.18],[10.64,7.04,5.34],[10.64,7.04,7.92],[4.78,7.04,7.92]],
-      [stale,[stale[0],6.22,stale[2]],[stale[0],6.22,1.78],[11.49,7.04,3.10],[11.49,7.04,11.65],[4.78,7.04,11.65]],
-      [exhaust,[exhaust[0],5.43,exhaust[2]],[13.02,5.43,exhaust[2]],[13.45,5.91,1.74],[14.17,7.02,1.74],[17.6,7.02,1.74],[19.04,7.02,.87],[19.9,7.02,.87],[19.9,11.55,.87],[19.9,11.55,-.52]]
+      [intake,[intake[0],5.28,intake[2]],[2.59,5.28,intake[2]],[2.59,4.64,2.16],[2.59,4.64,.95],
+        [6.02,4.64,.95],[6.59,4.64,.57],[7.05,5.43,.48],[wx,5.43,.405],[wx,wy,.405],windowIntake],
+      [fresh,[fresh[0],6.32,fresh[2]],[fresh[0],6.32,5.49],[fresh[0],7.04,6.12],
+        [fresh[0],7.04,7.31],[freshTap[0],7.04,7.31],freshTap],
+      [stale,[stale[0],5.26,stale[2]],[stale[0],5.26,3.8],[2.18,5.26,3.8],
+        [2.18,6.36,4.68],[2.18,6.36,5.89],[staleTap[0],6.36,5.89],[staleTap[0],7.04,5.37],staleTap],
+      [exhaust,[exhaust[0],5.27,exhaust[2]],[exhaust[0],5.27,.65],[fx,5.27,.65],[fx,fy,.65],rearExhaust]
     ];
-    const routes=new T.Group();routes.name='ERV duct routes';routes.userData.pose=[x,y].join();
+    const routes=new T.Group();routes.name='ERV duct routes';routes.userData.pose=[x,y,z].join();
     levelGroups.get('basement').add(routes);
     for(let i=0;i<4;i++){
       const id=i+1,key='duct'+id,token='--viz-series-'+id;
@@ -1902,41 +1930,45 @@
       group.userData.end=end;
       const curve=ductCurve(id===1||id===3?path.slice().reverse():path);
       const tube=new T.Mesh(new T.TubeGeometry(curve,152,5/24,16,false),materials[key]);
+      if(id===1)windowElbow(tube.geometry);
       tube.name='ERV duct '+id;tube.castShadow=true;group.add(tube);
       if(id===2||id===3){
-        pipe(end,[4.89,end[1],end[2]],.31,key);
-        pipe([4.90,end[1],end[2]],[4.99,end[1],end[2]],.235,'steel');
-      }else{
-        const hood=new T.Group();group.add(hood);group=hood;
-        hood.position.fromArray(end);hood.rotation.y=id===1?Math.PI/2:Math.PI;
-        box(-.47,-.34,.94,.12,.96,key,-.48);
-        box(-.4,-.22,.8,.38,.75,key,-.37);
-        box(-.33,.159,.66,.02,.58,'ovenGlass',-.32);
-        for(let k=0;k<4;k++)box(-.34,.18,.68,.09,.046,'steel',-.24+.132*k).rotation.x=.38;
-        box(-.46,-.24,.92,.56,.07,key,.35).rotation.x=.19;
-      }
-    }
-    group=new T.Group();group.name='Family room section';routes.add(group);
-    materials.ductWall??=new T.MeshStandardMaterial({color:materials.wall.color,transparent:true,opacity:state.cut?.62:1,depthWrite:!state.cut});
-    const floor=placement.family[1]-placement.basement[1]+FINISHED_FLOOR;
-    box(6.5,-.16,15.99,.32,1.05,'ductWall',floor);
-    box(16.58,-.16,5.91,.32,2.57,'ductWall',floor+1.05);
-    box(22.18,.16,.32,13,3.62,'ductWall',floor);
-    box(6.50,-.19,10.08,.38,.10,'paintWhite',floor+1.05);
-    box(16.46,-.17,.12,.34,2.47,'paintWhite',floor+1.15);
-    box(6.5,-.05,9.96,.1,2.47,'glass',floor+1.15);
-    for(const u of [9.45,13.51])box(u,-.16,.12,.32,2.47,'paintWhite',floor+1.15);
-    box(6.5,-.15,15.98,.30,.96,'ductWall',floor-.96);
-    box(22.19,.15,.29,13,.96,'ductWall',floor-.96);
-    for(const h of [floor-.04,floor-1]){
-      box(6.5,-.19,16,.38,.06,'steel',h);
-      box(22.15,.19,.37,12.99,.06,'steel',h);
+        pipe(end,[end[0],end[1],returnFace+.11],.31,key);
+        pipe([end[0],end[1],returnFace+.11],[end[0],end[1],returnFace+.2],.235,'steel');
+      }else ervHood(id,end,key);
     }
     group=parent;
     return routes;
   }
+  function windowElbow(geometry){
+    const {path,tubularSegments,radialSegments}=geometry.parameters,p=geometry.attributes.position;
+    for(let i=0;i<=tubularSegments;i++){
+      const {x,y,z}=path.getPointAt(i/tubularSegments);
+      if(y<=6)break;
+      const k=1-.34*clamp(Math.min((y-6)/.42,(z+.08)/.32),0,1);
+      for(let j=0;j<=radialSegments;j++){
+        const n=i*(radialSegments+1)+j;
+        p.setXYZ(n,x+(p.getX(n)-x)/k,y+(p.getY(n)-y)*k,z+(p.getZ(n)-z)*k);
+      }
+    }
+    geometry.computeVertexNormals();
+  }
+  function ervHood(id,end,key){
+    const parent=group,hood=new T.Group();
+    parent.add(hood);group=hood;
+    hood.name=id===1?'Left pane intake':'Exhaust left of furnace';
+    hood.position.fromArray(end);hood.rotation.y=Math.PI;
+    if(id===1)hood.scale.set(.81,.78,1);
+    box(-.47,-.34,.94,.12,.96,key,-.48);
+    box(-.4,-.22,.8,.38,.75,key,-.37);
+    box(-.33,.159,.66,.02,.58,'ovenGlass',-.32);
+    for(let k=0;k<4;k++)box(-.34,.18,.68,.09,.046,'steel',-.24+.132*k).rotation.x=.38;
+    box(-.46,-.24,.92,.56,.07,key,.35).rotation.x=.19;
+    group=parent;
+  }
   function syncRouting(){
     const {show,ducts,view,trace}=state.erv,active=routeEnabled(),ready=routePreview();
+    if(ervHoods)ervHoods.visible=!ready;
     root.classList.toggle('hm-routing',active);
     el('duct-toggle').hidden=!show;
     el('ducts').checked=ducts;
@@ -1950,10 +1982,10 @@
     }
     if(!ready){
       if(routing)routing.visible=false;
-      el('duct-info').textContent='Routes paused · This sketch covers a 21–27″ heater gap and 18–34″ mounting height.';
+      el('duct-info').textContent='Routes paused · This sketch covers mounting heights of 34–37″ above the floor.';
       return;
     }
-    const pose=ervPosition().slice(0,2).join();
+    const pose=ervPosition().join();
     if(routing?.userData.pose!==pose){
       if(routing){routing.removeFromParent();routing.traverse(o=>o.geometry?.dispose());}
       routing=makeRouting();
@@ -1966,17 +1998,16 @@
       part.visible=trace?trace===id:!!inside||view==='overview'||(view==='outside')===outside;
     }
     const descriptions=['Broan T‑4 · Both taps on the assumed return · Furnace blower must run with the ERV',
-      'Side wall → front left port · Insulated outdoor intake above the workshop',
+      'Left pane beside the water heater → front left port',
       'Back right port → downstream return tap, closer to the furnace',
       'Upstream return tap → back left port, before fresh air enters the return',
-      'Front right port → rear wall · Insulated exhaust beside the family room window'];
-    el('duct-info').textContent=trace?descriptions[trace]:inside?'Four 5″ ports · Select a duct to identify its connection':view==='outside'?'Proposed risers into the family room · Check grade, snow, openings and nearby vents':view==='taps'?'Taps ≈ 3′ 9″ apart · Verify return direction and 10 ft of duct from fresh tap to furnace':descriptions[0];
+      'Front right port → rear wall left of the furnace'];
+    el('duct-info').textContent=trace?descriptions[trace]:inside?'Four 5″ ports · Select a duct to identify its connection':view==='outside'?'Check hood height and clearance from nearby vents.':view==='taps'?'Taps ≈ 3′ 9″ apart · Verify return direction and 10 ft of duct from fresh tap to furnace':descriptions[0];
   }
   function ervGaps(){
-    const [x,y,z]=ervPosition(),right=x+broan.width/12,front=z+broan.depth/12;
-    const [px,pz]=plans.basement.walls.at(-1),{origin,scale}=plans.basement;
-    const cornerX=(px-origin[0])/scale[0]-.15,cornerZ=(pz-origin[1])/scale[1];
-    return {x,y,front,right,cornerX,cornerZ,diagonal:Math.hypot(cornerX-right,cornerZ-front)*12,above:(trunkBottom-y)*12-broan.top};
+    const [x,y,z]=ervPosition(),front=x+broan.depth/12,edge=z-broan.width/12;
+    const furnace=2.99,branchBottom=5.98-.392;
+    return {y,front,edge,furnace,branchBottom,aisle:(furnace-front)*12,above:(branchBottom-y)*12-broan.top};
   }
   const guides=el('erv-guides');
   function drawErvGuides(width,height){
@@ -1984,7 +2015,7 @@
     const visible=state.level==='basement'&&!openingView&&state.tool==='explore'&&state.erv.show&&state.erv.access&&(!!inside?.utilityEye||(plan&&!routePreview()));
     guides.style.display=visible?'':'none';
     if(!visible)return;
-    const {x,y,front,right,cornerX,cornerZ,diagonal,above}=ervGaps();
+    const {y,front,edge,furnace,branchBottom,aisle,above}=ervGaps();
     function measure(index,a,b,value,offsetX,offsetY){
       const line=guides.children[index],[path,label]=line.children;
       const [p,q]=[a,b].map(v=>new T.Vector3(...v).project(camera));
@@ -1999,17 +2030,18 @@
       label.textContent=Math.round(value)+'″';
     }
     const middle=y+.66;
-    measure(0,[tankX+tankBase,middle,tankZ],[x,middle,tankZ],state.erv.gap,0,-11);
-    if(plan)measure(1,[right,middle,front],[cornerX,middle,cornerZ],diagonal,12,-10);
+    measure(0,[front,middle,rearWall],[front,middle,edge],state.erv.setback,0,-11);
+    if(plan)measure(1,[front,middle,2.6],[furnace,middle,2.6],aisle,0,-10);
     else{
-      const port=[right-4.5/12,y+broan.top/12,ervBack+11.125/12];
-      measure(1,port,[port[0],trunkBottom,port[2]],above,19,0);
+      const port=[ervBack+11.125/12,y+broan.top/12,edge+4.5/12];
+      measure(1,port,[port[0],branchBottom,port[2]],above,19,0);
     }
   }
   function ervPreview(){
     const parent=group,unit=new T.Group();
     parent.add(unit);group=unit;
     unit.name='Broan B130E65RT';unit.position.fromArray(ervPosition());unit.scale.setScalar(1/12);
+    unit.rotation.y=Math.PI/2;
     const {width,depth,body,height,top,service}=broan,left=width-body;
     materials.ervMetal=new T.MeshStandardMaterial({color:mix(materials.ovenGlass.color,materials.steel.color,.44),metalness:.27,roughness:.42});
     materials.ervDisplay=new T.MeshBasicMaterial({color:colorToken('--blue','Highlight')});
@@ -2051,69 +2083,267 @@
     }
     group=parent;
   }
-  function basementDetails(){
-    const parent=group;
-    const divider=(885-266)/42.7,back=(601-39)/42.7-.24;
-    const face=divider-.16,bench=divider+.16;
-    box(10.28,.32,2.46,back-.32,.008,'floorStripe',FINISHED_FLOOR);
-    box(12.74,.32,2.35,2.36,.008,'floorStripe',FINISHED_FLOOR);
-    for(const [x,z] of [[2.23,9.2],[13.34,9.65]]){
-      cylinder(x,z,.23,.014,'brass',.045);
-      cylinder(x,z,.18,.014,'steel',.06);
-      for(let i=-2;i<=2;i++)box(x+i*.049-.012,z-.11,.022,.22,.008,'iron',.076);
+  function foilWrap(){
+    if(!photoMaps.has('scrim')){
+      const tile=document.createElement('canvas');tile.width=tile.height=96;
+      const c=tile.getContext('2d');
+      c.fillStyle='#cccac6';c.fillRect(0,0,96,96);
+      for(let i=0;i<96;i+=4){
+        c.fillStyle='#aaa9a6';c.fillRect(0,i,96,1);c.fillRect(i,0,1,96);
+        c.fillStyle='#f2f1ee';c.fillRect(0,i+1,96,1);c.fillRect(i+1,0,1,96);
+      }
+      const map=new T.CanvasTexture(tile);map.colorSpace=T.SRGBColorSpace;
+      map.wrapS=map.wrapT=T.RepeatWrapping;
+      photoMaps.set('scrim',map);
     }
-    box(3.03,.54,2.18,2.59,.18,'iron',.04);
-    box(3.08,.59,2.08,2.49,4.84,'sheetMetal',.22);
-    for(const h of [.29,2.15,4.96])box(3.03,.55,2.18,2.58,.08,'iron',h);
-    box(3.37,3.085,1.44,.045,1.12,'ovenGlass',2.74);
-    for(let i=0;i<7;i++)box(3.43,3.14,1.32,.055,.041,'steel',2.81+.145*i);
-    box(3.42,3.1,.67,.032,.28,'files',1.47);
-    box(3.34,.68,1.57,2.17,1.60,'sheetMetal',5.06);
-    box(3.34,.68,1.57,.70,.06,'sheetMetal',6.66);
-    box(5.23,.65,1.29,2.61,6.59,'sheetMetal',.05);
-    box(5.23,1.45,1.29,1.81,.12,'sheetMetal',6.64);
-    for(const y of [.21,1.5,1.65,3.47,5.52,6.57])
-      box(5.195,.6,1.36,2.7,.085,y===1.5?'iron':'steel',y);
-    pipe([3.2,1.33,3.25],[3.2,.095,3.25],.047,'appliance');
-    pipe([3.2,.095,3.25],[2.23,.095,9.2],.046,'appliance');
+    return photoMaps.get('scrim');
+  }
+  function utilityLine(points,radius,finish,bands=[],bandFinish='steel'){
+    const curve=ductCurve(points);
+    const segments=houseGeometry()?points.length*6:Math.max(points.length*8,Math.ceil(curve.getLength()*10));
+    const mesh=new T.Mesh(new T.TubeGeometry(curve,segments,radius,radius>.14?14:8,false),materials[finish]);
+    if(finish==='insulated'){
+      const uv=mesh.geometry.attributes.uv,length=curve.getLength();
+      for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*length,uv.getY(i)*Math.round(Math.PI*2*radius));
+    }
+    mesh.castShadow=radius>.08;mesh.receiveShadow=true;group.add(mesh);
+    for(const t of bands){
+      const p=curve.getPointAt(t),v=curve.getTangentAt(t).multiplyScalar(Math.min(.055,radius*.66));
+      pipe(p.clone().sub(v).toArray(),p.add(v).toArray(),radius*1.09,bandFinish);
+    }
+    return mesh;
+  }
+  function returnPanel(bottom,top){
+    const a=3.61,b=5.91,z=4.465;
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute([
+      a,bottom,z,b,bottom,z,b,top,z,a,top,z,(a+b)/2,(bottom+top)/2,z+.083
+    ],3));
+    geometry.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);
+    const face=geometry.toNonIndexed();geometry.dispose();face.computeVertexNormals();
+    const panel=new T.Mesh(surfaceUV(face),materials.sheetMetal);
+    panel.receiveShadow=true;group.add(panel);
+  }
+  function basementHeating(){
+    const detail=!houseGeometry();
+    materials.safetyYellow=materials.appliance.clone();
+    materials.safetyYellow.color.set('#eacb45');
+    materials.furnace=materials.steel.clone();
+    materials.furnace.color.set('#878275');materials.furnace.metalness=.29;
+    materials.foil=materials.steel.clone();
+    materials.foil.color.set('#efefeb');materials.foil.roughness=.28;
+    materials.insulated=materials.foil.clone();
+    if(detail&&state.photos){
+      materials.insulated.map=materials.insulated.bumpMap=foilWrap();
+      materials.insulated.bumpScale=.003;
+    }
+    floorShade?.edge({x:4.46,z:2.33},{x:4.76,z:3.38},2.33);
+    floorShade?.edge({x:tankX,z:tankZ},{x:tankX,z:tankZ+.01},2*tankBase);
+    box(3.03,1.35,2.99,1.88,.12,'iron',.05);
+    box(3.04,1.37,.46,1.84,2.66,'furnace',.17);
+    box(3.5,1.37,2.5,1.84,4.92,'furnace',.17).name='Furnace cabinet';
+    for(const y of [.18,2.83,5.05])box(3.46,1.34,2.58,1.9,.054,'steel',y);
+    for(const y of [.26,1.51]){
+      box(2.99,1.42,.056,1.74,1.21,'furnace',y);
+      for(const z of [1.54,3.03])box(2.95,z,.05,.13,.09,'ovenGlass',y+.57);
+    }
+    box(2.939,1.89,.055,.82,.23,'ovenGlass',2.26);
+    box(3.48,1.4,.025,.66,1.13,'safetyYellow',3.54);
+    box(6.005,1.78,.024,.48,.21,'files',4.41);
+    box(6.005,2.73,.024,.35,.26,'safetyYellow',3.24);
+    for(const y of [.55,1.99])box(6.003,1.67,.022,1.17,.045,'steel',y);
+    box(3.61,1.44,2.28,1.7,1.59,'sheetMetal',5.09);
+    box(3.55,1.39,2.4,1.81,.15,'ovenGlass',5.26);
+    for(const y of [5.1,5.42,5.75,6.54])box(3.56,1.41,2.38,1.77,.085,'foil',y);
+    const boot=new T.Shape();
+    boot.moveTo(-3.21,.14);boot.lineTo(-3.63,.14);boot.quadraticCurveTo(-4.46,.14,-4.46,.96);
+    boot.lineTo(-4.46,1.33);boot.lineTo(-3.36,1.33);boot.lineTo(-3.36,1.12);boot.lineTo(-3.21,1.12);boot.closePath();
+    const lower=new T.Mesh(new T.ExtrudeGeometry(boot,{depth:2.3,bevelEnabled:false,curveSegments:12}),materials.sheetMetal);
+    lower.rotation.y=Math.PI/2;lower.position.x=3.61;lower.castShadow=lower.receiveShadow=true;group.add(lower);
+    const flange=trunkBottom-.055;
+    box(3.61,3.36,2.30,1.10,flange-1.33,'sheetMetal',1.33).name='Return drop';
+    box(3.59,3.335,2.34,1.15,.16,'ovenGlass',1.35);
+    for(const h of [1.22,1.53,3.04,5.26,6.46])box(3.586,3.335,2.35,1.16,.115,'foil',h);
+    for(const [lo,hi] of [[1.64,3.04],[3.15,5.26],[5.37,6.46]])returnPanel(lo,hi);
+    box(3.57,3.32,2.38,1.2,.055,'steel',flange);
+    box(5.913,3.59,.021,.65,.49,'files',4.02);
+    if(detail){
+      box(5.934,3.63,.01,.57,.04,'tankBlue',4.42);
+      for(let i=0;i<6;i++)box(5.934,3.63,.01,.57,.009,'steel',4.09+i*.051);
+    }
+    for(const [x,z,y] of [[3.13,2.71,5.18],[3.38,1.64,5.78]]){
+      utilityLine([[x,2.82,z],[x,y,z],[x,y,1.04],[6.49,y,1.04],[6.49,y,0]],.092,'appliance',[.1,.31,.52,.85,.95],'appliance');
+    }
+    utilityLine([[2.03,.04,.87],[2.03,2.44,.87],[2.03,2.44,.43],[7.1,2.44,.43]],.14,'appliance',[.03,.16,.23,.37,.57,.88],'appliance');
+    pipe([.21,.95,.87],[2.03,.95,.87],.14,'appliance');
+    cylinder(2.03,.87,.163,.46,'appliance',.72);
+    for(const [x,r,key] of [[6.16,.089,'ovenGlass'],[6.28,.025,'copper']]){
+      utilityLine([[6,3.02,3.02],[x,3.02,3.02],[x,3.31,3.02],[x,6.42,1.99],[x,7.66,1.99],[x,7.66,3.26]],r,key,[.15,.56,.81],'iron');
+    }
+    pipe([5.72,.42,.61],[5.72,7.83,.61],.038,'iron');
+    box(5.68,.55,.09,.14,.16,'brass',2.72);
+    box(5.62,.49,.29,.04,.055,'safetyYellow',2.83);
     cylinder(tankX,tankZ,tankBase,.13,'iron',.05);
     cylinder(tankX,tankZ,.96,4.76,'appliance',.18);
     for(const h of [.19,4.89])cylinder(tankX,tankZ,.98,.12,'tankBlue',h);
     cylinder(tankX,tankZ,.984,.075,'tankBlue',.34);
     box(7.35,2.47,.68,.135,.84,'files',1.28);
-    box(7.37,2.61,.28,.01,.42,'yellowBoard',1.67);
+    box(7.37,2.61,.28,.01,.42,'safetyYellow',1.67);
     for(let i=0;i<6;i++)box(7.7,2.61,.30,.01,.018,'steel',1.77+i*.054);
     for(const h of [1.4,1.58])box(7.39,2.61,.602,.01,.046,'entryRed',h);
     box(7.44,2.51,.5,.17,.35,'steel',.65);
     pipe([7.56,.81,2.66],[7.56,.81,2.75],.075,'ovenGlass');
     box(7.48,2.49,.42,.19,.31,'tankBlue',.27);
     pipe([8.43,4.26,1.97],[8.68,4.26,2.08],.115,'ovenGlass');
+    box(8.62,2.07,.03,.2,.39,'safetyYellow',3.88);
     for(const x of [tankX-.25,tankX+.25])cylinder(x,tankZ,.023,.13,'steel',5.01);
     const hood=new T.Mesh(new T.CylinderGeometry(.17,.33,.14,24),materials.steel);
     hood.position.set(tankX,5.19,tankZ);group.add(hood);
-    for(const x of [7.05,8.23]){
-      pipe([x,4.96,1.46],[x,5.72,1.46],.044,'copper');
-      pipe([x,5.72,1.46],[x,5.72,.46],.044,'copper');
-      pipe([x,5.72,.46],[x,7.96,.46],.044,'copper');
-      box(x-.14,.4,.28,.105,.06,'tankBlue',5.44);
+    for(const x of [7.11,8.23]){
+      cylinder(x,1.56,.076,.14,'brass',4.99);
+      utilityLine([[x,5.09,1.56],[x+.07,5.44,1.56],[x,5.91,1.56]],.044,'foil',[.09,.92],'brass');
+      utilityLine([[x,5.91,1.56],[x,6.31,1.56],[x,6.31,.43],[x,7.88,.43]],.042,'copper',[.04,.41,.79],'brass');
     }
-    pipe([tankX,5.25,tankZ],[tankX,5.56,tankZ],.17,'steel');
-    pipe([tankX,5.52,tankZ],[7.36,5.94,1.28],.17,'steel');
-    pipe([7.40,5.91,1.32],[6.79,6.03,.54],.17,'steel');
-    pipe([6.83,6.03,.56],[4.52,6.18,.47],.17,'steel');
-    pipe([2.39,3.24,.65],[3.22,3.24,.65],.105,'appliance');
-    pipe([2.39,6.05,2.18],[3.52,6.05,2.18],.105,'appliance');
-    for(const x of [2.39,2.74]){
-      pipe([x,3.24,.65],[x,6.05,.65],.105,'appliance');
-      pipe([x,6.05,.65],[x,6.05,2.18],.105,'appliance');
-      for(const z of [.65,2.18])cylinder(x,z,.13,.26,'appliance',5.92);
+    box(8.18,.56,.1,.48,.06,'tankBlue',6.39);
+    pipe([6.53,.74,2.07],[6.53,7.93,2.07],.036,'iron');
+    utilityLine([[6.53,.74,2.07],[6.76,.52,2.39],[7.12,.48,2.64],[7.37,.78,2.67],[7.5,.78,2.67]],.038,'safetyYellow');
+    utilityLine([[tankX,5.22,tankZ],[tankX,5.56,tankZ],[7.38,6.03,.57],[6.87,6.03,.56],[4.52,6.18,.47],[4.52,6.18,.08]],.16,'steel',[.11,.23,.42,.69],'foil');
+    if(!detail)return;
+    const [dx,dz]=[2.39,6.48];
+    floorShade?.edge({x:3.47,z:5.45},{x:3.69,z:5.45},.84);
+    for(const z of [2.99,6.4])floorShade?.edge({x:.28,z},{x:1.64,z},.073);
+    cylinder(dx,dz,.225,.016,'brass',.041).name='Floor drain';
+    cylinder(dx,dz,.188,.013,'furnace',.058);
+    for(const radius of [.069,.138])for(let i=0;i<radius*88;i++){
+      const a=i*Math.PI*2/Math.ceil(radius*88);
+      cylinder(dx+Math.cos(a)*radius,dz+Math.sin(a)*radius,.024,.004,'iron',.071);
     }
+    utilityLine([[6,3.04,2.97],[6.13,3.04,2.97],[6.13,2.39,2.97]],.049,'appliance',[.28,.9],'appliance');
+    utilityLine([[6.13,2.39,2.97],[6.17,.68,4.03],[6.13,.08,4.68],[4.54,.077,4.76],[3.06,.077,4.89],[dx,.077,dz]],.031,'files');
+    arrange(3.58,5.45,-.08,()=>{
+      fabric(0,0,1.04,.88,1.38,'appliance',.055,.066);
+      box(-.434,.427,.868,.018,1,'files',.23);
+      for(let i=0;i<13;i++)box(-.409,.448,.818,.014,.024,'steel',.4+i*.06);
+      cylinder(0,0,.367,.028,'files',1.43);
+      for(let i=0;i<9;i++){
+        const angle=Math.PI*i/9;
+        box(-.344,-.012,.688,.024,.017,'appliance',1.46+i*.0005).rotation.y=angle;
+      }
+      utilityLine([[-.53,.96,0],[-.53,1.62,0],[-.46,1.7,0],[.46,1.7,0],[.53,1.62,0],[.53,.96,0]],.037,'appliance');
+    }).name='Dehumidifier';
+    utilityLine([[3.46,.29,5.91],[3.46,.085,6.36],[3,.085,6.85],[dx,.09,dz]],.024,'steel');
+  }
+  function basementBench(){
+    materials.benchBoard=materials.pegboard.clone();
+    if(state.photos)materials.benchBoard.color.set('#c58c56');
+    if(!state.erv.show)arrange(0,0,0,()=>{
+      for(const z of [1.68,2.85])box(.26,z,.93,.075,5.36,'shopGreen',.045);
+      for(let i=0;i<7;i++)box(.26,1.755,.94,1.095,.065,'shopGreen',.12+i*.86);
+    }).name='Green shelf';
+    arrange(0,0,0,()=>{
+      for(const z of [2.95,6.36])box(.27,z,1.38,.077,2.56,'shopGreen',.045);
+      box(.26,2.92,1.55,3.55,.102,'joist',2.605);
+    }).name='Green workbench';
+    const rack=state.erv.show?4.09:2.92;
+    box(.27,rack+.04,.098,6.37-rack,2.65,'benchBoard',2.707);
+    for(const z of [rack,6.39])box(.26,z,.76,.075,2.59,'joist',2.71);
+    box(.26,rack,.78,6.47-rack,.072,'joist',5.3);
+    box(.255,7.62,.091,2.41,2.09,'benchBoard',3.05);
+    box(.27,7.58,1,2.58,1.92,'paintWhite',5.13);
+    if(houseGeometry())return;
+    box(.85,rack+.075,.19,.105,.32,'steel',4.45);
+    utilityLine([[.94,4.6,rack+.18],[1.31,4.58,rack+.28],[1.89,3.03,rack+.5],[1.93,.074,rack+.65],[2.44,.074,4.87],[3.1,.14,5.18]],.014,'appliance');
+    const flexX=state.erv.show?1.32:.95;
+    utilityLine([[.22,2.63,7.01],[.95,2.63,7.01],[.95,5.24,7.01],[flexX,5.98,6],[flexX,5.98,2.31],[3.63,5.98,2.31]],
+      .392,'insulated',[.09,.2,.32,.43,.56,.7,.81,.92]);
+    utilityLine([[.2,2.19,1.29],[.91,2.8,1.29],[2.82,6.62,1.29],[3.6,7.09,1.29]],
+      .358,'insulated',[.08,.24,.41,.58,.76,.91],'furnace');
+  }
+  function mechanicalCeiling(){
+    const parent=group;
+    group=overheadGroup();group.userData.crossTrunks=true;
+    box(3.45,.59,10.74,.79,.75,'sheetMetal',trunkBottom);
+    for(const x of [5.64,8.8,11.96])box(x,.575,.065,.82,.78,'steel',trunkBottom-.015);
+    box(3.56,1.38,2.4,1.8,.75,'sheetMetal',trunkBottom);
+    group=parent;group=overheadGroup();group.userData.trunks=true;
+    box(.28,3.18,10.14,returnFace-3.18,.75,'sheetMetal',trunkBottom).name='Overhead return';
+    for(const x of [.96,3.29,5.74,8.13,10.32])box(x,3.17,.049,1.52,.78,'steel',trunkBottom-.015);
+    group=parent;group=overheadGroup();
+    for(let i=0;i<11;i++){
+      const x=.45+i*1.31;
+      box(x,.23,.13,12.68,.52,'joist',7.51);
+      if(i<10)for(const a of [-1,1]){
+        const brace=box(x+.05,5.53+a*.06,1.34,.096,.083,'joist',7.735);
+        brace.rotation.z=.33*a;
+      }
+    }
+    for(const z of [5.13,8.77]){
+      pipe([.22,7.42,z],[14.34,7.42,z],.034,'steel');
+      for(const x of [1.82,4.44,8.37,12.3])box(x-.055,z-.056,.11,.11,.15,'steel',7.365);
+    }
+    for(const [x,r,c] of [[6.16,.066,'ovenGlass'],[6.28,.017,'copper']]){
+      const y=7.2+r*2;
+      utilityLine([[x,7.66,3.26],[x,7.66,4.82],[5.61,y+.1,4.97],[4.9,y-.14,4.97],[3.21,y,4.97],[1.54,y-.22,4.97],[.2,y,4.97]],r,c,[.29,.58,.86]);
+    }
+    group=parent;
+  }
+  function powerEquipment(place){
+    const panel=place==='panel',shed=place==='shed';
+    const ceiling=placement.bonus[1]-.96;
+    if(state.solar&&state.inverterLocation===place){
+      const hybrid=state.solarInverter==='hybrid';
+      const [w,h,d]=hybrid?[20.5/12,29.5/12,11.2/12]:[1.13,1.65,.6];
+      const top=panel?5.75:4.42,y=top-h;
+      const inverter=arrange(panel?18.15:31.65,panel?.24:15.996,0,()=>{
+        box(-w*.42,0,w*.84,.18,h-.18,'steel',y+.09);
+        fabric(0,(d+.12)/2,w,d-.12,h,hybrid?'ovenGlass':'appliance',y,.12);
+        fabric(0,d,w*.59,.062,.32,hybrid?'steel':'ovenGlass',top-.6,.03);
+        box(-.21,d+.033,.42,.012,.16,'powderBlue',top-.51);
+        for(const dx of [-.2,.2])pipe([dx,top-.02,.26],[dx,panel?7.84:ceiling,.26],.035,'steel');
+        for(let i=0;i<4;i++)box(-.33,d-.002,.66,.009,.018,hybrid?'steel':'ovenGlass',y+.23+i*.058);
+      });
+      inverter.name='Solar inverter';
+      inverter.userData.type=state.solarInverter;
+    }
+    if(state.batteryLocation!==place||state.backupBattery==='existing')return;
+    const eg4=state.backupBattery==='eg4';
+    const [w,h,d]=(eg4?[18.1,34.1,10.4]:[21.7,38.6,7.4]).map(n=>n/12);
+    const base=(shed?-.12:garageFloor)+1.5;
+    materials.batteryStatus=new T.MeshStandardMaterial({color:'#6af1c3',emissive:'#19aa79'});
+    const centers=(shed?shedBatteries:garageBatteries)(state.backupBattery);
+    for(const offset of centers){
+      const battery=arrange(shed?46.5:offset,shed?offset:15.996,shed?Math.PI/2:0,()=>{
+        box(-w*.42,0,w*.84,.08,h-.38,'steel',base+.19);
+        fabric(0,.17,w-.08,.24,h-.09,'ovenGlass',base+.045,.09);
+        fabric(0,(d+.21)/2,w,d-.21,h,'appliance',base,.13);
+        const y=base+h-.54;
+        fabric(0,d,.63,.054,eg4?.39:.137,'ovenGlass',y,.024);
+        if(eg4)box(-.217,d+.028,.434,.008,.165,'steel',y+.154);
+        for(let i=0;i<4;i++)box(-.205+i*.108,d+.029,.088,.01,.046,'batteryStatus',y+.047);
+        for(let i=0;i<5;i++)box(-.31,d-.004,.62,.01,.015,'ovenGlass',base+.22+i*.055);
+        const top=base+h;
+        pipe([0,top-.02,.3],[0,shed?6.88:offset>40?4.87:ceiling,.3],.043,'steel');
+        cylinder(0,.3,.079,.095,'ovenGlass',top);
+      });
+      battery.name='Backup battery';
+    }
+  }
+  function basementDetails(){
+    const parent=group;
+    const divider=(885-266)/42.7,back=(601-39)/42.7-.24;
+    const face=divider-.16,bench=divider+.16;
+    box(10.28,.32,2.46,back-.32,.008,'floorStripe',FINISHED_FLOOR);
+    box(12.74,.32,2.35,2.36,.008,'floorStripe',FINISHED_FLOOR);
+    cylinder(13.34,9.65,.23,.014,'brass',.045);
+    cylinder(13.34,9.65,.18,.014,'steel',.06);
+    basementHeating();
+    basementBench();
     if(state.erv.show)ervPreview();
-    else{
+    arrange(0,0,0,()=>{
       for(const x of [8.95,10.04,11.13])box(x,.39,.08,1.87,3.16,'wood',.06);
       for(const y of [.08,1.08,2.08,3.15])box(8.95,.39,2.26,1.87,.08,'wood',y);
       box(8.95,.32,2.26,.07,3.16,'wood',.06);
-    }
+    }).name='Wood cubbies';
     const mural=[
       ['#743452',[[10.97,.05],[11.96,.05],[11.96,1.62],[10.97,1.17]]],
       ['#365c4a',[[10.96,1.25],[11.72,4.27],[13.85,3.32],[11.95,1.4],[11.56,1.6],[12.88,3.12],[12.06,3.5],[11.51,1.65]]],
@@ -2141,11 +2371,6 @@
     for(const y of [3.23,7.1])box(face-.13,2.88,.13,4.99,.075,'darkTrim',y);
     for(const z of [8.37,10.26,12.29])box(face-.06,z,.06,.07,6.68,'steel',.59);
     for(const y of [1.75,2.66,3.54,5.52,6.41,7.26])box(face-.94,8.03,.94,4.62,.073,'joist',y);
-    for(let i=0;i<14;i++){
-      const z=8.31+(i%7)*.63,y=(i<7?5.52:6.41)+.075,h=.32+.06*(i%3);
-      cylinder(face-.58,z,.163,h,'files',y);
-      cylinder(face-.58,z,.171,.051,['iron','redBoard','tankBlue'][i%3],y+h);
-    }
     for(const x of [12.98,14.01])for(const z of [5.05,7.31]){
       cylinder(x,z,.04,2.78,'steel',.27);
       const wheel=cylinder(x,z,.15,.085,'iron',0);
@@ -2181,6 +2406,11 @@
     for(const h of [4.08,5.32,6.53])box(bench,5.81,.88,4.73,.076,'joist',h);
     stripLight(15,back-1.02,5.23,true,5.22);
     const wallGroup=houseGeometry()?parent:cutFaces.find(w=>w.level==='basement'&&w.z1===39&&w.z2===39).full;
+    if(state.erv.show&&!openingView){
+      ervHoods=new T.Group();wallGroup.add(ervHoods);group=ervHoods;
+      ervHood(1,windowIntake,'steel');
+      ervHood(4,rearExhaust,'steel');
+    }
     group=new T.Group();group.name='Electrical panel';wallGroup.add(group);
     group.position.set(20.07,2.96,.24);
     group.rotation.y=Math.PI/2;
@@ -2193,6 +2423,8 @@
     box(-.367,.43,.007,.46,.13,'paintWhite',2.37);
     for(const offset of [.28,.97])pipe([-.1,2.86,offset],[-.1,4.26,offset],.044,'steel');
     pipe([-.1,4.26,.28],[-.1,4.26,1.95],.033,'steel');
+    group=wallGroup;
+    powerEquipment('panel');
     group=houseGeometry()?parent:cutFaces.find(w=>w.level==='basement'&&w.x1===1220).full;
     for(const z of [3.67,5.44])box(22.035,z,.092,.17,3.73,'paintWhite',2.5);
     pipe([22.02,7.22,.34],[22.02,7.22,12.81],.033,'steel');
@@ -2201,20 +2433,9 @@
     for(const h of [5.04,5.21])pipe([21.935,h,4.39],[21.954,h,4.39],.061,'iron');
     group=parent;
     if(!houseGeometry()){
+      mechanicalCeiling();
       group=overheadGroup();
-      group.userData.trunks=true;
-      box(.28,1.44,9.69,1.31,.75,'sheetMetal',trunkBottom);
-      box(3.45,.59,10.74,.79,.75,'sheetMetal',trunkBottom);
-      for(const x of [5.64,8.8,11.96])box(x,.575,.065,.82,.78,'steel',trunkBottom-.015);
-      const flexA=[.16,2.31,.91],flexB=[2.27,6.96,1.84];
-      pipe(flexA,flexB,.41,'sheetMetal');
-      const along=t=>flexA.map((a,i)=>a+(flexB[i]-a)*t);
-      for(const t of [.08,.32,.56,.8,.95])pipe(along(t),along(t+.016),.422,'steel');
-      box(3.49,2.75,1.29,10.08,.72,'sheetMetal',6.68);
-      for(let i=0;i<6;i++)box(3.46,3.01+i*1.84,1.35,.068,.76,'steel',6.66);
-      group=parent;group=overheadGroup();
-      for(let i=0;i<11;i++)box(.45+i*1.31,.23,.13,12.68,.52,'joist',7.51);
-      stripLight(6.06,6.21,4.06,true,7.31);
+      stripLight(6.06,7.92,4.06,true,7.31);
       stripLight(12.01,4.85,4.12,false,7.33);
       cylinder(18.3,6.79,.16,.13,'appliance',7.71);
       cylinder(18.3,6.79,.088,.26,'lightTube',7.45);
@@ -2238,6 +2459,7 @@
       const owner=group;group=overheadGroup(ceiling);make(group);group=owner;
     };
     furnishCurrentRoom(id,{T,box,pipe,cylinder,fabric,materials,arrange,floorShade,overhead,state,placement,garageZ,garageFloor});
+    if(id==='garage')powerEquipment('garage');
     if(id==='entry'&&!houseGeometry())cutFaces.find(w=>w.stairPartition).full.attach(group.getObjectByName('Entry coat storage'));
     if(id==='laundry'){
       const sideUpper=parent.children.find(o=>o.userData.fixtureRoom==='laundry'&&o.userData.fixture?.type==='upper'&&o.userData.fixture.angle===-90);
@@ -2413,9 +2635,14 @@
         const main=plans.main,entry=roomFor('main','entry').poly;
         const wallX=(entry[0][0]-main.origin[0])/main.scale[0]-a.x;
         group=overheadGroup(true);
-        box(wallX,-half,-run-wallX,link.width,.1,'entry',rise-.1);
-        box(wallX,-half,.15,link.width,CEILING_HEIGHT,'paintWarm',rise);
-        box(wallX,-half,-wallX,link.width,.075,'ceiling',rise+CEILING_HEIGHT).castShadow=false;
+        const edge=half+.005,top=rise+CEILING_HEIGHT;
+        box(wallX,-edge,-run-wallX,2*edge,.1,'entry',rise-.1);
+        box(wallX,-edge,.15,2*edge,CEILING_HEIGHT,'paintWarm',rise);
+        box(wallX,edge,-wallX,.1,CEILING_HEIGHT,'paintWarm',rise);
+        box(wallX,-edge-.1,-run-wallX,.1,CEILING_HEIGHT,'paintWarm',rise);
+        box(-run,-edge-.1,run,.1,CEILING_HEIGHT-2.85,'paintWarm',rise+2.85);
+        box(-.1,-edge,.1,2*edge,top-CEILING_HEIGHT+FINISHED_FLOOR,'paintWarm',CEILING_HEIGHT-FINISHED_FLOOR);
+        box(wallX,-edge,-wallX,2*edge,.075,'ceiling',top).castShadow=false;
       }
       group=parent;
       return;
@@ -2494,7 +2721,7 @@
     const layout=kitchenLayouts[state.layout];
     const showSuite=state.level==='bedrooms'&&(!r||r===suite||suite.rooms.includes(r.id));
     const proposal=suiteLayouts[state.suiteLayout];
-    renderer.domElement.setAttribute('aria-label',(r?r.name:name)+' rotatable 3D model'+(showKitchen?' · '+layout.name:'')+(showSuite?' · '+proposal.name:'')+(state.erv.show&&!el('erv-tools').hidden?' · Broan ERV to the right of the water heater':''));
+    renderer.domElement.setAttribute('aria-label',(r?r.name:name)+' rotatable 3D model'+(showKitchen?' · '+layout.name:'')+(showSuite?' · '+proposal.name:'')+(state.erv.show&&!el('erv-tools').hidden?' · Broan ERV on the shelf wall facing the furnace':''));
   }
   function arrange(x,z,angle,make){
     const parent=group,part=new T.Group();
@@ -2616,6 +2843,8 @@
     const attic=state.level==='attic'&&!inside;
     if(!wide&&!attic)return;
     const compact=width<480,occupied=[];
+    const leaders=document.createElementNS('http://www.w3.org/2000/svg','g');
+    overlay.append(leaders);
     function project(a){
       const v=new T.Vector3(...a).project(camera);
       return [(v.x+1)*width/2,(1-v.y)*height/2];
@@ -2623,7 +2852,8 @@
     function svg(tag,attrs){
       const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
       for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
-      overlay.append(node);return node;
+      (tag==='rect'||tag==='text'?overlay:leaders).append(node);
+      return node;
     }
     function tag(point,label,id,dx,dy){
       const [a,b]=project(point);
@@ -2702,49 +2932,46 @@
       const exterior=id===1||id===4;
       if(view==='taps'&&exterior||view==='outside'&&!exterior)continue;
       const color='var(--viz-series-'+id+')';
-      if(id===1&&view!=='outside')arrow([18.35,7.02,9.8],[18.35,7.02,3.1],color);
-      if(id===4&&view!=='outside')arrow([14.8,7.02,1.74],[18.17,7.02,1.74],color);
-      if(!exterior)arrow([id===2?10:5.2,7.04,end[2]],[id===2?5.2:10,7.04,end[2]],color);
-      if(view==='outside'&&state.cut){
-        const [x,z]=id===1?[21.47,10.46]:[19.9,.87];
-        arrow([x,id===1?11:9.18,z],[x,id===1?9.18:11,z],color);
+      if(view!=='outside'){
+        const curve=part.getObjectByName('ERV duct '+id).geometry.parameters.path;
+        arrow(curve.getPointAt(.48).toArray(),curve.getPointAt(.63).toArray(),color);
       }
-      const labels=compact?['','1 Intake','2 Fresh','3 Stale','4 Exhaust']:['','1 Side intake','2 Fresh air in','3 Stale air out','4 Rear exhaust'];
-      tag(end,labels[id],id,exterior?(id===1?22:-18):compact?-30:-56,exterior?-34:id===2?-22:29);
+      const labels=compact?['','1 Intake','2 Fresh','3 Stale','4 Exhaust']:['','1 Window intake','2 Fresh air in','3 Stale air out','4 Exhaust'];
+      if(exterior)tag(end,labels[id],id,id===1?20:0,view==='outside'?50:-42);
+      else tag(end,labels[id],id,id===2?(compact?-34:-62):(compact?33:73),id===2?42:32);
     }
     if(view!=='outside'){
       const [x,y,z]=ervPosition();
-      tag([x+1,y+1,z+1.35],'ERV',0,-27,-46);
+      tag([x+broan.depth/12,y+.85,z-broan.width/24],'ERV',0,-48,26);
+      if(view==='overview'&&(!trace||trace===4))tag([3.5,3.4,2.35],'Furnace',0,-65,-15);
       if(!trace||trace===2||trace===3){
-        arrow([4.135,7.43,10.92],[4.135,7.43,8.64],'var(--foreground)');
-        if(!compact||view==='taps')tag([4.135,7.43,4.55],'Assumed return',0,-48,-22);
-        if(view==='taps'&&!compact)tag([5.68,7.43,2.1],'To blower',0,10,-38);
+        arrow([9.6,7.43,3.93],[6.2,7.43,3.93],'var(--foreground)');
+        if(!compact||view==='taps')tag([5.28,7.43,3.93],'Assumed return',0,-60,-25);
+        if(view==='taps'&&!compact)tag([4.36,4.68,4.44],'To blower',0,-68,25);
       }
-    }else tag([16.58,9.04,0],'Family room floor',0,-33,46);
+    }
   }
   function syncErv(){
-    const {show,access,gap,bottom}=state.erv;
+    const {show,access,setback}=state.erv;
+    if(state.level==='basement'&&show)sun.shadow.needsUpdate=true;
+    el('basement-views').hidden=state.level!=='basement'||!!openingView;
     el('erv-tools').hidden=state.level!=='basement'||!show;
     syncRouting();
     if(el('erv-tools').hidden)return;
     el('erv-access').checked=access;
     for(const id of ['erv-access-label','erv-adjust','erv-fit'])el(id).hidden=!show;
     if(!show)return;
-    for(const key of ['gap','bottom']){
+    for(const key of ['setback','bottom']){
       el('erv-'+key).value=state.erv[key];
       el('erv-'+key+'-value').textContent=state.erv[key]+'″';
     }
     const unit=levelGroups.get('basement')?.getObjectByName('Broan B130E65RT');
     unit?.position.fromArray(ervPosition());
     if(unit)unit.getObjectByName('ERV front access').visible=access;
-    const {above,diagonal}=ervGaps();
-    const warnings=[];
-    if(gap+broan.width-broan.body+4.125-2.5<24)warnings.push('Nearest port is within 2 ft of the heater in plan');
-    if(ervPosition()[0]<(750-266)/42.7&&bottom+broan.top>=6.22*12)warnings.push('Unit reaches the window opening');
+    const {above,aisle}=ervGaps();
     const fit=el('erv-fit');
-    fit.hidden=routePreview()&&!el('erv-adjust').open&&!warnings.length;
-    fit.textContent='Estimated gaps · '+gap+'″ from heater base · '+Math.round(above)+'″ above ports · '+Math.round(diagonal)+'″ diagonally to workshop corner'+(warnings.length?' · '+warnings.join(' · '):'');
-    fit.classList.toggle('text-destructive',warnings.length>0);
+    fit.hidden=routePreview()&&!el('erv-adjust').open;
+    fit.textContent='Estimated gaps · '+setback+'″ from rear wall · '+Math.round(above)+'″ above ports · '+Math.round(aisle)+'″ to furnace door';
   }
   function syncPlaces(){
     if(timelineBase)return;
@@ -2866,7 +3093,7 @@
     stopWalk();
     if(!houseGeometry())settleExplosion();
     if(inside&&(inside.level!==state.level||inside.room!==state.room))inside=null;
-    overhead.length=0;cutFaces.length=0;routing=null;
+    overhead.length=0;cutFaces.length=0;routing=null;ervHoods=null;
     if(modelRoot){scene.remove(modelRoot);modelRoot.traverse(o=>o.geometry?.dispose());}
     if(materials)Object.values(materials).forEach(m=>m.dispose());
     theme();modelRoot=new T.Group();scene.add(modelRoot);roomMeshes=[];roomLabels=[];stairGroups=[];labels.replaceChildren();levelGroups.clear();baseFloors.clear();itemGroups.clear();houseBatches.clear();
@@ -3047,7 +3274,8 @@
     lightView();
     if(state.outdoors){
       yard=group=new T.Group();yard.name='Outdoors';modelRoot.add(yard);
-      const site=outdoorSite.make({T,group,materials,box,pipe,cylinder,surfaceUV,state,wells,garageFloor});
+      const site=outdoorSite.make({T,group,materials,box,pipe,cylinder,arrange,surfaceUV,state,wells,garageFloor});
+      powerEquipment('shed');
       gate=site.gate;
       if(gate)modelRoot.add(gate);
       context=group=new T.Group();modelRoot.add(context);
@@ -3055,14 +3283,14 @@
       const markers=[
         ...site.units,['front','Driveway',23,outdoorSite.grade(54),54],['patio','Covered patio',8,8,-7],
         ['back','Upper lawn',15,7.1,-41],['side','Kitchen ramp',-19,3,-3],
-        ['ramp','Garage ramp',55,2,2],['ramp','Storage',47.8,7.75,25],
+        ['ramp','Garage ramp',55,2,2],['ramp','Attached shed',47.8,7.75,25],
         ...wells.map(({x,z,side})=>['wells',side?'Side well':'Rear well',x+(side?4:0),3.7,z-(side?0:4)]),
         ['shed','Stone shed',48.2,10.1,-21.4],['shed','Footbridge',40.75,5.6,-15.25],['patio','Retaining wall',14,5.8,-20]
       ];
       for(const [view,title,x,y,z]of markers){
         const unit=view==='window'||view==='service';
         const show=unit?['service','back','lot','patio'].includes(state.outdoors):
-          view===state.outdoors||state.outdoors==='lot'&&view!=='wells'&&title!=='Storage'&&title!=='Footbridge'||
+          view===state.outdoors||state.outdoors==='lot'&&view!=='wells'&&title!=='Attached shed'&&title!=='Footbridge'||
           state.outdoors==='back'&&(view==='patio'||view==='shed')||state.outdoors==='service'&&view==='wells';
         if(!show)continue;
         const tag=document.createElement('div');tag.className='hm-label site-tag'+(unit?' unit':'');tag.textContent=title;
@@ -3074,6 +3302,8 @@
   }
   let daylightPass;
   const sunDirection=new T.Vector3();
+  const shadowOnly=new T.OrthographicCamera(-1,1,1,-1,500,501);
+  let bakedView;
   function renderView(){
     if(daylightPass)daylightPass.render(scene,camera);
     else renderer.render(scene,camera);
@@ -3084,6 +3314,8 @@
     if(soft&&renderer.capabilities.isWebGL2)daylightPass??=createDaylightPass(T,renderer);
     else if(daylightPass){daylightPass.dispose();daylightPass=null;}
     renderer.shadowMap.type=soft?T.PCFShadowMap:T.PCFSoftShadowMap;
+    sun.shadow.autoUpdate=!(soft&&cutFaces.length);
+    sun.shadow.needsUpdate=true;
     sun.shadow.radius=soft?3.6:1;
     sun.shadow.bias=soft?-.00022:-.0004;
     sun.target.position.set(0,0,0);
@@ -3144,7 +3376,7 @@
     }
     if(level==='main'&&state.room==='garage')return [[27.13,4.72,31.66],[36.35,4.36-garageDrop,25.47]];
     if(level==='main'&&state.room==='laundry')return [[2.98,4.44,12.89],[1.6,3.74,5.71]];
-    if(level==='basement')return [[7.02,4.16,12.21],[9.3,3.76,3.51]];
+    if(level==='basement')return [[3.14,4.56,11.72],[4.39,3.31,2.72]];
     if(level==='family'){
       if(state.room===bonusAccess.id)return [[stairCenter-familyX,4.03,7.1],[stairCenter-familyX,3.03,17.6]];
       if(state.room==='connections')return [[3.35,4.78,15.25],[-5.2,3.82,14.92]];
@@ -3161,9 +3393,10 @@
     inside={level:state.level,room:state.room,position,yaw:Math.atan2(direction.x,-direction.z),pitch:Math.asin(direction.y)};
     state.zoom=1;
   }
-  function viewHeater(){
-    enterRoom([[8.18,5.04,7.94],[9.9,3.48,1.46]]);
+  function viewShelf(){
+    enterRoom([[3.35,4.03,4.15],[1.25,3.91,2.64]]);
     inside.utilityEye=true;
+    inside.framing=1.05;
   }
   function stopWalk(){
     if(!walkFrame)return;
@@ -3229,6 +3462,23 @@
     const familyOnly=state.level==='family'&&!!r&&!access&&!inside;
     const profile=bonusOnly&&state.elev===0&&state.az===-Math.PI/2;
     el('at-slope').setAttribute('aria-pressed',String(profile));
+    for(const f of furniture){
+      const g=itemGroups.get(f.id);if(!g)continue;
+      const angle=f.angle*Math.PI/180;
+      if(g.position.x!==f.x||g.position.z!==f.z||g.rotation.y!==angle)sun.shadow.needsUpdate=true;
+      g.position.set(f.x,0,f.z);g.rotation.y=angle;
+      g.visible=whole||(state.level==='bedrooms'&&inFocus(f.room));
+      for(const c of g.children)if(c.userData.outline)c.visible=f.id===state.selected&&state.tool==='furniture';
+    }
+    const atticPlan=state.level==='attic'&&state.atticView==='open'&&!inside&&state.elev>=1.48;
+    const lightViewKey=[state.level,state.room,!!inside,profile,state.showLights,wide&&view,state.atticView,atticPlan].join('|');
+    if(!sun.shadow.autoUpdate&&bakedView!==lightViewKey)sun.shadow.needsUpdate=true;
+    const bake=!sun.shadow.autoUpdate&&sun.shadow.needsUpdate&&renderer.shadowMap.enabled;
+    const cuts=bake?[]:null;
+    function showPart(part,visible,solid){
+      part.visible=visible;
+      if(bake&&visible!==solid)cuts.push([part,visible,solid]);
+    }
     for(const {full,low,normal,divider,shared,stairPartition,level,x1,z1,z2} of cutFaces){
       if(fromHall&&!inside&&level==='family'){full.visible=low.visible=false;continue;}
       let cut=normal.x*nearX+normal.z*nearZ>.08;
@@ -3236,16 +3486,16 @@
       if(wide&&view==='outside'&&level==='basement'&&(x1===1220||z1===39&&z2===39))cut=false;
       if(divider)cut=true;
       if(shared)cut=access||(state.level==='family'?nearZ>0:nearZ<0);
-      full.visible=!!inside||!cut||(!state.cut&&!profile);
-      low.visible=!full.visible&&!profile;
+      showPart(full,!!inside||!cut||(!state.cut&&!profile),true);
+      showPart(low,!full.visible&&!profile,false);
     }
     for(const {parts,ceiling} of overhead){
       if(parts.userData.studio)parts.visible=!!inside||(state.level==='bonus'&&state.showLights);
-      else parts.visible=wide?!!parts.userData.trunks:!!inside||(!ceiling&&!state.cut&&state.elev<1.5);
+      else if(wide)parts.visible=!!parts.userData.trunks||!!parts.userData.crossTrunks&&(!state.cut||view==='taps');
+      else showPart(parts,!!inside||(!ceiling&&!state.cut&&state.elev<1.5),!!inside||(!ceiling&&!state.cut));
     }
-    if(routing)routing.getObjectByName('Family room section').visible=wide&&view==='outside';
     if(atticDisplay){
-      atticDisplay(!!inside,nearX,nearZ);
+      atticDisplay(!!inside,nearX,nearZ,atticPlan,showPart);
       for(const id of ['open','frame','roof'])el('attic-'+id).setAttribute('aria-pressed',String(!inside&&state.atticView===id));
       el('attic-key').hidden=!inside&&state.atticView==='roof';
     }
@@ -3270,7 +3520,7 @@
       m.material=selected&&r!==suite&&!state.photos?materials.selected:materials[m.userData.finish];
     }
     if(!whole)for(const obj of levelGroups.get(state.level).children){
-      if(obj.userData.doorHeader)obj.visible=!!inside||state.elev<1.5;
+      if(obj.userData.doorHeader)showPart(obj,!!inside||state.elev<1.5,true);
       if(state.level==='main'&&obj.userData.roomId&&!obj.userData.fixture)obj.visible=!!inside||inFocus(obj.userData.roomId);
       if(obj.userData.fixture){
         const type=obj.userData.fixture.type,owner=obj.userData.fixtureRoom;
@@ -3281,10 +3531,10 @@
         const cutMirror=type==='mirror'&&state.cut&&(
           owner==='powder'&&r?.id==='powder'&&nearX>.08||
           currentBath()&&nearZ*(owner==='hall-bath'?1:-1)>.08);
-        obj.visible=!!inside||(!cutMirror&&!planCut&&(!owner||inFocus(owner)||r?.id===obj.userData.fixture.closet||(r?.id==='primary'&&type==='wardrobe')||(barView&&(type==='breakfast-bar'||owner==='kitchen'))));
+        const present=!owner||inFocus(owner)||r?.id===obj.userData.fixture.closet||(r?.id==='primary'&&type==='wardrobe')||(barView&&(type==='breakfast-bar'||owner==='kitchen'));
+        showPart(obj,!!inside||(!cutMirror&&!planCut&&present),!!inside||present);
       }
     }
-    for(const f of furniture){const g=itemGroups.get(f.id);if(!g)continue;g.position.set(f.x,0,f.z);g.rotation.y=f.angle*Math.PI/180;g.visible=whole||(state.level==='bedrooms'&&inFocus(f.room));g.children.filter(c=>c.userData.outline).forEach(c=>c.visible=f.id===state.selected&&state.tool==='furniture');}
     if(whole)for(const {originals,proxies}of houseBatches.values()){originals.forEach(o=>o.visible=false);proxies.forEach(o=>o.visible=true);}
     scene.updateMatrixWorld(true);
     let b;
@@ -3322,8 +3572,8 @@
     if(!whole&&!access)b.max.y=CEILING_HEIGHT+FINISHED_FLOOR+(state.level==='family'&&!r?2.25:0);
     if(state.level==='attic')b.max.y=state.atticView==='roof'?7.75:5.15;
     if(wide){
-      const [lo,hi]=view==='outside'?[[14.8,6.2,-1.3],[23.6,13.4,12.4]]:view==='taps'?[[2.18,4.9,.35],[12.2,8.3,12.7]]
-        :[[-4.9,0,-1.15],[23.6,10.2,16.7]];
+      const [lo,hi]=view==='outside'?[[-1.35,4.55,-1.15],[12.75,9.28,1.4]]:view==='taps'?[[-1,3.4,.35],[11.6,8.3,8.35]]
+        :[[-4.9,0,-1.15],[22.6,8.25,16.7]];
       b=new T.Box3(new T.Vector3(...lo),new T.Vector3(...hi));
     }
     bounds=b.clone();const target=b.getCenter(new T.Vector3());if(!whole&&!pair&&!wide)target.y=state.level==='basement'||currentBath()||inLaundry()?3.3:1;
@@ -3340,6 +3590,7 @@
       camera.aspect=aspect;camera.zoom=state.zoom;
       camera.near=state.outdoors ? .55 : .12;
       camera.fov=aspect<1?85:68;
+      if(state.level==='basement'&&!openingView)camera.fov=aspect<1?94:80;
       if(inBedroomHall()&&!openingView)camera.fov=aspect<1?94:79;
       if(!openingView&&(inGarage()||inLaundry()||state.level==='family'&&(!state.room||state.room==='family-room')))camera.fov=aspect<1?98:inGarage()?84:77;
       if(currentBath()&&!openingView)camera.fov=aspect<1?92:78;
@@ -3389,12 +3640,30 @@
       l.el.style.translate='0 '+(y-anchorY)+'px';
     }
     const plan=!inside&&state.elev>=1.5;
+    if(state.level==='basement'){
+      el('furnace-side').setAttribute('aria-pressed',String(!!inside?.furnaceSide));
+      el('service-gap').setAttribute('aria-pressed',String(!!inside?.serviceGap));
+      el('heater-wall').setAttribute('aria-pressed',String(!!inside?.heaterWall));
+      el('erv-close').setAttribute('aria-pressed',String(!!inside?.utilityEye));
+    }
     el('3d').setAttribute('aria-pressed',String(!inside&&!plan));
     el('plan').setAttribute('aria-pressed',String(plan));
     el('left').hidden=el('right').hidden=!plan;
     el('inside').setAttribute('aria-pressed',String(!!inside));el('cut').disabled=!!inside;
     drawErvGuides(width,height);
     drawDuctLabels(width,height,wide);
+    if(bake){
+      renderer.shadowMap.needsUpdate=true;
+      if(cuts.length){
+        try{
+          for(const [part,,solid] of cuts)part.visible=solid;
+          renderer.render(scene,shadowOnly);
+        }finally{
+          for(const [part,visible] of cuts)part.visible=visible;
+        }
+      }
+      bakedView=lightViewKey;
+    }
     renderView();
     if(!root.dataset.ready){
       el('loading').hidden=true;
@@ -3569,7 +3838,7 @@
   }
   for(const v of Object.keys(ductViews))el('duct-'+v).addEventListener('click',()=>ductView(v));
   for(let i=1;i<=4;i++)el('route-'+i).addEventListener('click',()=>traceDuct(i));
-  el('duct-position').addEventListener('click',()=>{state.erv.gap=24;state.erv.bottom=32;ductView('overview');});
+  el('duct-position').addEventListener('click',()=>{state.erv.setback=ervDefault.setback;state.erv.bottom=ervDefault.bottom;ductView('overview');});
   el('erv-adjust').addEventListener('toggle',syncErv);
   el('ducts').addEventListener('change',()=>{
     state.erv.ducts=el('ducts').checked;
@@ -3580,9 +3849,24 @@
   });
   el('erv-access').addEventListener('change',()=>{state.erv.access=el('erv-access').checked;syncErv();draw();save();});
   el('erv-close').addEventListener('click',()=>{
-    viewHeater();syncControls();draw();save();
+    viewShelf();syncControls();draw();save();
   });
-  for(const key of ['gap','bottom']){
+  el('heater-wall').addEventListener('click',()=>{
+    enterRoom([[8.18,5.04,7.94],[9.9,3.48,1.46]]);
+    inside.heaterWall=true;
+    syncControls();draw();save();
+  });
+  el('furnace-side').addEventListener('click',()=>{
+    enterRoom([[10.12,4.34,4.91],[4.14,3.74,3.75]]);
+    inside.furnaceSide=true;
+    syncControls();draw();save();
+  });
+  el('service-gap').addEventListener('click',()=>{
+    enterRoom([[2.23,4.29,5.09],[3.15,3.44,1.04]]);
+    inside.serviceGap=true;
+    syncControls();draw();save();
+  });
+  for(const key of ['setback','bottom']){
     const slider=el('erv-'+key);
     slider.addEventListener('input',()=>{state.erv[key]=slider.valueAsNumber;syncErv();draw();});
     slider.addEventListener('change',save);
@@ -4302,7 +4586,7 @@
     return 'Five levels, attic alignment, four stair flights, bonus-to-family connection, wall-to-floor continuity and furniture boundaries verified';
   }
   const initial=saved?.privateContent;
-  if(state.level==='basement'&&state.tool==='explore'&&initial?.utilityEye)viewHeater();
+  if(state.level==='basement'&&state.tool==='explore'&&initial?.utilityEye)viewShelf();
   verify();
   function startModel(){
     if(modelRoot)return;
@@ -4395,11 +4679,70 @@
     inside.framing=.95;
     syncControls();draw();save();
   };
+  function viewCharger(){
+    if(!inGarage())visit('main/garage');
+    const {x,z,inward}=garageCharger(state.evCharger);
+    enterRoom([[x+3.25*inward,5.01,z-(inward?4.03:5.65)],[x+.47*inward,5.83,z]]);
+    inside.charger=true;
+    inside.framing=.92;
+  }
+  root.homeModel.viewCharger=()=>{viewCharger();syncControls();draw();save();};
+  function viewOpener(){
+    if(!inGarage())visit('main/garage');
+    const x=openerCenter(state.openerBay);
+    enterRoom([[x+2.4,5.8,30.95],[x,7.12,27.74]]);
+    inside.opener=true;
+    inside.framing=.9;
+  }
+  root.homeModel.viewOpener=()=>{viewOpener();syncControls();draw();save();};
+  function viewBattery(){
+    if(state.batteryLocation==='shed'){
+      if(state.outdoors!=='storage')visit('outdoors/storage');
+      enterRoom(outdoorSite.eyes.storage);
+      inside.battery=true;
+      inside.framing=1.38;
+      return;
+    }
+    if(!inGarage())visit('main/garage');
+    const cells=garageBatteries(state.backupBattery);
+    const mid=(cells[0]+cells.at(-1))/2;
+    const distance=[0,3.5,6.9,9.35][cells.length];
+    enterRoom([[mid+(cells.length===1?1.1:0),3.5,16.4+distance],[mid,2.7,16.35]]);
+    inside.battery=true;
+    inside.framing=cells.length===1?.73:1.49;
+  }
+  root.homeModel.viewBattery=()=>{viewBattery();syncControls();draw();save();};
+  function viewInverter(){
+    const panel=state.inverterLocation==='panel';
+    if(panel&&state.level!=='basement')visit('basement');
+    if(!panel&&!inGarage())visit('main/garage');
+    enterRoom(panel?[[18.6,4.65,4.8],[19.36,4.42,.65]]:[[32.8,3.73,19.6],[31.65,3.3,16.4]]);
+    inside.inverter=true;
+    inside.framing=panel?1.15:.75;
+  }
+  root.homeModel.viewInverter=()=>{viewInverter();syncControls();draw();save();};
   root.homeModel.previewDesign=changes=>{
     if(gate&&['open','closed'].includes(changes.gate))return slideGate(changes.gate);
     const {suiteLayout,...other}=changes;
     const missing=suiteLayout&&changeSuite(suiteLayout);
     Object.assign(state,other);
+    if(other.batteryLocation)return visit(state.batteryLocation==='shed'?'outdoors/storage':'main/garage');
+    if(other.inverterLocation){
+      viewInverter();build();save();return;
+    }
+    if(inside?.inverter&&other.solar===false)inside=null;
+    if(inside?.opener&&other.opener){
+      if(state.opener==='existing')inside=null;
+      else if(other.openerBay)viewOpener();
+    }
+    if(inside?.battery&&other.backupBattery){
+      if(state.backupBattery==='existing')inside=null;
+      else viewBattery();
+    }
+    if(inside?.charger&&other.evCharger){
+      if(state.evCharger==='existing')inside=null;
+      else viewCharger();
+    }
     if(suiteLayout&&state.room==='primary-bath'){
       if(!eyePosition())inside=null;
       if(!inside&&state.elev<1.5)Object.assign(state,currentBath()?photoOrbit():bathCamera());

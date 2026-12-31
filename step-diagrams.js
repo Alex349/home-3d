@@ -1,4 +1,4 @@
-function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,portrait=false,wallHungToilet=false,prxBench=false}={}){
+function stepDiagrams(id,{choice,spacing=4,stoveHeight='low',slider=2,portrait=false,wallHungToilet=false,prxBench=false,batteryLocation}={}){
   const ink='#264d49',teal='#16776c',mint='#a9dcd0',gold='#efba71',wood='#e4c9a4',
     glass='#cde7ef',blue='#327b95',grey='#dde5e1',paper='#fff',none='none';
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -64,11 +64,11 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
       const array=box(15,13,158,96,grey,2)+panels;
       return [
         sketch('Garage roof plan, 15 modules in three rows',array+dot(23,20,4,paper)+path('M159 94H166V107',teal,3),['Roof edge',148,14],['15 panels',128,60],['Route study',166,99]),
-        sketch('Solar equipment selection',group(6,35,panels,.42)+path('M73 61H89',ink,2)+box(89,34,45,56,mint,5)+box(99,44,25,13)+path('M100 76h22M100 81h22',teal,2)+
-          (option===2?box(144,66,36,40,glass,4)+box(155,61,13,5,ink)+path('M154 85h14m-7 -7v14',teal,2):''),[option?'Hybrid inverter':'Grid inverter',123,43],option===2?['Battery',163,89]:['Roof array',51,69]),
+        sketch('Solar equipment selection',group(6,35,panels,.42)+path('M73 61H89',ink,2)+box(89,34,45,56,mint,5)+box(99,44,25,13)+path('M100 76h22M100 81h22',teal,2),
+          [choice==='grid'?'Grid inverter':'Hybrid inverter',123,43],['Roof array',51,69]),
         flow('Utility|review','Permit|scope','Equipment|order'),
         sketch('Roof attachment review, schematic section',path('M19 104L163 40',ink,7)+path('M17 96L161 32',wood,6)+path('M33 70L155 16',ink,10)+path('M64 57l8 17M122 31l8 17',teal,5)+path('M92 76l12 26h22',gold,7),['Module',141,22],['Mount',129,45],['Roof',126,56]),
-        flow('Inspection','Utility|release',option===2?'Backup|test':'Monitoring')
+        flow('Inspection','Utility|release','Monitoring')
       ];
     }
     case 'heat':{
@@ -126,11 +126,20 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
       const upstairs=id==='atticErv';
       return [
         upstairs?sketch('Upstairs ERV under the ridge',roof+box(103,51,37,31,glass)+fan(121,66,12)+ghost('M144 52H174V81H144')+box(143,86,31,5,wood),['ERV',127,54],['Filter access',158,69],['Hall hatch',155,89]):
-        sketch('ERV service access in plan',box(14,15,160,17,grey)+box(47,32,92,35,mint)+ghost('M48 69v36h91V69')+dim(95,71,95,102),['Return duct',155,22],['ERV',120,49],['Service area',131,91]),
+        sketch('ERV on the left wall in place of the green shelf, facing the furnace',
+          path('M12 114V9H177',ink,4)+box(14,76,51,38,wood)+box(14,34,45,52,mint,3)+
+          box(108,25,66,61,grey)+ghost('M61 35H88V85H61')+dim(62,66,105,66),
+          ['Furnace',140,36],['ERV',39,48],['Service gap',87,67]),
         upstairs?sketch('Dedicated bedroom supplies and hall extract',box(19,9,158,103)+path('M21 59H176M80 10V111M116 10V111','#bccac5')+
           path('M98 28H66V91H40M66 28H41M66 91H151M66 28H151',blue,4)+
           repeat(4,i=>dot(i%2?151:41,i<2?28:91,6,glass))+arrow(99,70,99,43,'#90479b')+dot(99,74,5,gold)+box(86,17,25,24,mint),['Upstairs ERV',101,23],['Hall extract',99,74],['Bedrooms × 4',151,91]):
-        svg('ERV air paths, outdoor intake and discharge at left, house supply and return at right',group(61,1,unit)+arrow(65,45,122,45,blue)+arrow(199,45,253,45,blue)+arrow(122,79,65,79)+arrow(253,79,199,79)+text(60,31,'Outside air')+text(254,31,'To house')+text(60,99,'Exhaust')+text(251,99,'Return')),
+        svg('Shelf wall ERV. Intake through the left window pane, exhaust left of the furnace.',
+          box(7,21,306,99,'#f4f5f2')+box(96,62,63,57,grey)+path('M97 89H158 M107 72H148 M107 78H148')+
+          box(176,66,49,53,paper,10)+box(232,24,70,22,glass)+box(232,24,35,22,grey)+
+          box(9,65,56,35,mint,4)+fan(37,82,12)+
+          path('M24 65V43Q24 35 32 35H66','#ba4673',5)+dot(66,35,6,'#ba4673')+arrow(35,35,52,35,paper)+
+          path('M249 35V46Q249 53 242 53H57Q50 53 50 60V65',blue,5)+dot(249,35,6,blue)+arrow(145,53,119,53,paper)+
+          text(66,15,'Exhaust')+text(249,15,'Intake')+text(128,107,'Furnace',10)+text(200,92,'Water',10)+text(200,104,'heater',10)+text(37,114,'ERV',10),128),
         sketch('ERV installation review',unit+path('M63 45H21V18M63 76H40V107M137 45H164V18M137 76H174V107',blue,8)+path('M75 27V11H126V27',ink,2),['Mount',122,17],['Seals',162,45],['Ducts',174,94]),
         sketch('Measured airflows and maintenance',unit+arrow(14,48,60,48,blue)+arrow(60,75,14,75)+check(130,26)+path('M75 94v11h50V94',gold,5),['Flow test',129,26],['Filters',117,105])
       ];
@@ -214,6 +223,55 @@ function stepDiagrams(id,{choice,option=1,spacing=4,stoveHeight='low',slider=2,p
         sketch('Low eave and sauna section',ground+path('M12 11L166 34V105',ink,4)+cabin+dim(142,74,164,74)+arrow(85,35,47,35),['Sliding lid',76,35],['Wall gap',153,74]),
         sketch('Power and training space in plan',box(15,12,157,95)+box(20,16,145,41,grey)+box(57,69,71,34,wood)+box(150,80,17,15,glass)+path('M128 95H143V87H150',teal,2),['Workout mat',86,36],['Outlet',158,87],['Cord',140,95]),
         sketch('BOX sauna final checks',ground+cabin+repeat(6,i=>box(57+4*i,44,2,3,ink))+arrow(129,34,88,34)+path('M136 103Q171 99 169 69',teal,2,none,'3 3'),['Lid',113,34],['Vent',70,45],['Door',130,85])
+      ];
+    }
+    case 'backupBattery':{
+      const {count,name}=batterySizes[choice]||batterySizes.single;
+      const module=box(0,0,28,49,paper,4)+box(7,8,14,3,mint,1)+path('M16 19L10 28H18L12 36',teal,2);
+      const centers=[30,110,155].slice(0,count);
+      return [
+        flow('Essential|circuits','Hours of|backup',name.split(' · ')[0]+'|to review'),
+        batteryLocation==='shed'?sketch('Attached shed clearance study, plan view',
+          box(12,18,154,54,wood)+box(16,22,146,48,paper)+path('M16 72L6 105M162 72L173 105',ink,3)+
+          repeat(count,i=>box(76+(i-(count-1)/2)*48,22,26,12,mint))+ghost('M23 34V89H155V34Z'),
+          ['Shed wall',139,20],['Closed doors',136,72],['Access zone',146,89]):
+        sketch('Garage brick wall with room for service',box(8,10,174,91,wood)+
+          repeat(5,i=>path('M8 '+(25+i*15)+'h174','#bd956e',1))+
+          path('M70 100V36H64',ink,3)+box(81,32,10,16,grey)+
+          centers.map(x=>group(x-14,31,module)).join('')+ground,
+          ['Brick wall',169,16],['Storage',centers.at(-1),59],['Access',146,92]),
+        flow('Battery|system','Backup|controls','Selected|circuits'),
+        sketch('Test backup power and grid restoration',box(12,18,42,78,grey,3)+
+          repeat(5,i=>box(21,26+i*13,23,8,i<3?mint:paper))+
+          path('M54 36H110M54 80H110',teal,2)+dot(125,36,14,gold)+dot(125,80,14,mint)+
+          path('M118 80l5 5 9-11',teal,2.5),['Outage test',137,35],['Grid restored',137,81])
+      ];
+    }
+    case 'evCharger':{
+      const middle=choice==='middle',right=choice==='right',drop=middle?94:right?168:20;
+      const unit=box(0,0,26,36,paper,6)+box(5,6,16,4,mint,2)+path('M15 14L9 22H16L11 29',teal,2);
+      const car=box(-17,0,39,62,mint,10)+box(-13,11,31,12,glass,4)+box(-13,43,31,9,glass,3)+
+        box(-12,57,8,3,'#c86657')+box(9,57,8,3,'#c86657');
+      const parking=(bay,port)=>group(bay,24,car)+arrow(bay+2,61,bay+2,51)+
+        path('M'+drop+' 89L'+port+' 77',blue,3,none,middle?'3 4':'')+dot(port,77,3,teal);
+      return [
+        svg(middle?'One ceiling drop between the doors for either rear port':'Nose-in parking with ceiling drop by the rear port in the '+(right?'right':'left')+' bay',
+          path('M12 100V8H176V100',ink,3)+ghost('M94 12V94')+path('M23 100H87M101 100H165',ink,4)+
+          (middle?parking(53,75)+parking(130,113):right?parking(130,152):parking(53,36))+
+          dot(drop,89,5,gold)+text(94,117,'Driveway',11)+
+          text(191,29,middle?'Either bay':right?'Right bay':'Left bay',12,ink,'start')+text(191,62,'Rear port',11,ink,'start')+
+          dot(181,58,3,teal)+text(191,89,'Ceiling drop',11,ink,'start')+dot(181,85,4,gold)),
+        sketch('Electrician review',box(16,17,54,86,grey)+repeat(5,i=>box(26,26+14*i,13,9,paper)+box(45,26+14*i,13,9,i===4?gold:paper))+
+          ghost('M57 86H103V36H137')+group(137,18,unit),['Charger',151,26],['Circuit route',103,62],['Panel load',51,87]),
+        middle?sketch('Shared ceiling drop between the two door tracks',ground+path('M12 11H174M77 11V19M110 11V19',ink,3)+
+          box(66,19,55,19,paper,5)+box(80,25,25,6,mint,2)+box(14,50,66,7,grey)+box(106,50,66,7,grey)+
+          path('M93 38V80',ink,3)+dot(93,69,4,mint)+path('M93 80L97 92H106',ink,7)+box(104,87,10,10,gold,2),
+          ['Ceiling unit',113,26],['Door tracks',148,53],['Connector',109,92]):
+        sketch('Ceiling drop outside the garage door track',ground+path('M19 11H170M24 11V105',ink,3)+
+          path('M40 11V19M73 11V19')+box(31,19,53,19,paper,5)+box(45,25,25,6,mint,2)+
+          box(66,50,99,7,grey)+path('M39 38V80',ink,3)+dot(39,69,4,mint)+path('M39 80L43 92H52',ink,7)+box(50,87,10,10,gold,2),
+          ['Ceiling unit',77,26],['Door track',146,53],['Connector',55,92]),
+        flow('Inspection',middle?'Test each|car':'Test rear|port','Check door|travel')
       ];
     }
     case 'opener':{

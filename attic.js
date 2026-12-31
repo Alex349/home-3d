@@ -319,9 +319,9 @@ const homeAttic=(()=>{
     const light=new T.PointLight(0xfff2dd,2.2,20,1);
     light.position.set(12.9,3.75,22.9);
     shell.add(light);
-    return (inside,nearX,nearZ)=>{
+    return (inside,nearX,nearZ,atticPlan,showPart)=>{
       const open=!inside&&state.atticView==='open';
-      plan.visible=open&&state.elev>=1.48;
+      plan.visible=atticPlan;
       floor.visible=!plan.visible;
       if(state.ridgeVent)for(const mat of [materials.ridgeSlots,materials.ridgeBase,materials.ridgeCap]){
         mat.transparent=open;mat.opacity=open?.25:1;mat.depthWrite=!open;
@@ -331,7 +331,7 @@ const homeAttic=(()=>{
       light.visible=inside;
       for(const face of faces)face.material=inside?sheathing:shingles;
       frame.visible=inside||!shell.visible&&!plan.visible;
-      for(const [x,z,part]of sides)part.visible=!open||x*nearX+z*nearZ<-.68;
+      for(const [x,z,part]of sides)showPart(part,!open||x*nearX+z*nearZ<-.68,true);
     };
   }
   return {base,rim,roof,vents,make,grilles,registers,possible,hall,hatch,ervGrilles,ervCaps,ervTerminals};

@@ -14,23 +14,25 @@
     ['heat','🌡️','Heat pump & hot water','outdoors/service',0,null,1],
     ['openings','🪟','Windows & exterior doors','house',0,null,0],
     ['air','🌬️','Chimney & ventilation review','main/living',0,null,0],
-    ['fans','🌀','Ceiling fans','bedrooms',1,500,0],
-    ['hood','🍳','Kitchen range hood','main/kitchen',1,2000,1],
-    ['erv','💨','Basement ERV','basement',1,2000,1],
+    ['fans','🌀','Ceiling fans','bedrooms',1,null,0],
+    ['hood','🍳','Kitchen range hood','main/kitchen',1,null,1],
+    ['erv','💨','Basement ERV','basement',1,null,1],
     ['atticErv','💨','Attic ERV · 2nd floor','attic',1,null,1],
+    ['evCharger','🔌','EV charger','main/garage',1,null,2],
+    ['backupBattery','🔋','Backup battery','main/garage',1,null,2],
     ['garage-roof','🛠️','Garage & bonus room · baffles and insulation',['main/garage','bonus'],2,null,0],
     ['solar','☀️','Garage solar','outdoors/solar',2,null,2],
     ['soffits','🌬️','Vented soffits','attic',2,null,0],
     ['ridgeVent','🔺','Ridge vents','attic',2,null,0],
-    ['attic','🏠','Attic insulation & air sealing','attic',2,4000,0],
+    ['attic','🏠','Attic insulation & air sealing','attic',2,null,0],
     ['siding','🪵','Siding refresh','outdoors/side',2,null,1],
     ['privacy','🌲','Privacy planting · rear & sides','outdoors/lot',2,null,1],
     ['wrap','🌿','Front privacy · optional','outdoors/front',2,null,3],
     ['gate','🚧','Sliding front gate','outdoors/front',2,null,3],
     ['bonus','🏋️','Bonus room · gym & sewing','bonus',2,null,2],
     ['sauna','🧖','Heavenly Heat BOX infrared sauna','bonus',2,null,3],
-    ['opener','🚗','Garage opener','main/garage',3,600,2],
-    ['softener','💧','Water softener','basement',3,2000,3],
+    ['opener','🚗','Garage opener','main/garage',3,null,2],
+    ['softener','💧','Water softener','basement',3,null,3],
     ['paint','🎨','Hall bathroom · paint','bedrooms/hall-bath',3,null,3],
     ['fire','🔥','Corner stove','main/living',4,null,2],
     ['oak-wall','📚','Oak wall & shelving','main/living',4,null,2],
@@ -74,6 +76,10 @@
     plan.edits[id]=Object.fromEntries(Object.entries(saved?.edits?.[id]||{}).map(([key,e])=>
       [key,{rate:money(e?.rate),qty:money(e?.qty)}]));
   }
+  if(plan.edits.opener['Opener, rail & sensors']){
+    plan.edits.opener[garageOpeners.B4210.name]??=plan.edits.opener['Opener, rail & sensors'];
+    delete plan.edits.opener['Opener, rail & sensors'];
+  }
   const combinedEntry=prev?.items?.entry&&!prev.items.entryBench;
   plan.combinedEntryQuote=find('entry').price!==null&&(!!combinedEntry||saved?.combinedEntryQuote===true);
   if(combinedEntry&&plan.edits.entry['Shoe bench']){
@@ -116,17 +122,18 @@
   plan.plants=[0,1].map(i=>money(saved?.plants?.[i]));
   const pvCosts=[
     ['Panel · each',350],['Mounting · each',120],['Electrical parts · each',150],['Site costs · total',2000],
-    ['Grid inverter',2000],['Hybrid inverter',3800],['14.3 kWh battery',3700],['Backup equipment',1200]
-  ];
-  const pvOptions=[
-    ['Grid-tied','No storage or outage backup.'],
-    ['Battery-ready','Hybrid inverter only. Add compatible storage later.'],
-    ['Hybrid + battery','14.3 kWh and a backup allowance for selected loads.']
+    ['Grid inverter',2000],['Hybrid inverter',3800]
   ];
   plan.pv=pvCosts.map(([,fallback],i)=>money(saved?.pv?.[i],fallback));
   const pick=saved?.pvPick;
   plan.pvPick=pick?.n===model.state.panels&&[0,1,2].includes(pick.option)?pick:null;
-  let pvChoice=inRange(saved?.pvChoice,0,2,plan.pvPick?.option??1);
+  const oldSolar=!saved?.items?.backupBattery?(saved?.pvChoice??plan.pvPick?.option):undefined;
+  if(saved?.pv?.length>6){
+    for(const [i,name] of ['EG4 · 14.3 kWh','Backup equipment'].entries()){
+      const rate=money(saved.pv[6+i]);
+      if(rate!==null)plan.edits.backupBattery[name]??={rate};
+    }
+  }
   let tab='work',active='',filter='',opening=0;
   function save(){}
   const committed=()=>rows.reduce((sum,r)=>sum+(r.included?cents(r.price):0),0);
@@ -165,7 +172,8 @@
     const needs=rows.filter(r=>r.price===null&&(r.phase!==4||r.included)).length;
     by('balance').innerHTML=`<div>Selected<strong id="hm-budget-total">${cash(total/100)}</strong></div>
       <div>${left<0?'Shortfall':'Available'}<strong ${left<0?'class="rp-alert"':''}>${cash(Math.abs(left)/100)}</strong></div>
-      <small>${needs} unpriced · ${unpriced?unpriced+' selected without a price. Excluded from the total.':'All selected costs included.'}</small>`;
+      <small>${needs} unpriced · ${unpriced?unpriced+' selected without a price. Excluded from the total.':'All selected costs included.'}</small>
+      ${plan.pvPick?.option===2&&find('solar').included&&find('backupBattery').included?'<small>The saved solar estimate already includes a battery. Update that estimate before adding storage separately.</small>':''}`;
   }
   function projectCard(r){
     const method=upgrades.basis(r.id)==='diy'?'DIY':'Hired';
@@ -229,8 +237,7 @@
   }
   function plantScope(r){
     const front=r.id==='wrap',{run}=plantingEstimate(r),[j,a]=run.counts;
-    return `<div class="rp-chips"><button data-screen="off">Current</button><button data-screen="privacy">Rear &amp; sides</button><button data-screen="wrap">+ Front</button></div>
-      <p><b>${front?'Extra front planting only':'Rear and both sides'}</b><br>About ${Math.round(run.length)} ft at ${model.state.spacing} ft spacing. Adjust spacing in the outdoor model.</p>
+    return `<p><b>${front?'Extra front planting only':'Rear and both sides'}</b><br>About ${Math.round(run.length)} ft at ${model.state.spacing} ft spacing.</p>
       <div class="site-key"><span>Taylor juniper<b>${j}</b></span><span>American Pillar<b>${a}</b></span></div>
       <p>Use <a href="https://utgardens.tennessee.edu/taylor-juniper-a-standout-tall-and-narrow-conifer/" target="_blank" rel="noopener">Taylor junipers</a> in full sun. <a href="https://fullspeedahedge.com/about-the-plant/" target="_blank" rel="noopener">Full Speed A Hedge® American Pillar</a> needs at least four hours of sun daily. Check shaded sections tree by tree.</p>
       <div class="rp-split">${['Taylor','American Pillar'].map((s,i)=>`<label>${s} · USD each<input type="number" step=".01" min="0" max="99999999" data-plant="${i}" placeholder="Unit price" value="${plan.plants[i]??''}"></label>`).join('')}</div>
@@ -246,23 +253,12 @@
   }
   function pvSaved(){
     const p=plan.pvPick;
-    return `<small id="hm-pv-saved">${p?'Budget · '+pvOptions[p.option][0]+' · '+(p.basis==='hired'?'Hired':'DIY')+' · '+cash(find('solar').price):''}</small>`;
-  }
-  function refreshSolar(){
-    if(!by('use-solar'))return;
-    const method=upgrades.basis('solar');
-    for(const i of pvOptions.keys()){
-      const total=money(estimate('solar',undefined,undefined,{option:i}).sums[method]);
-      by('pv-total-'+i).textContent=total===null?'Check inputs':cash(total);
-      by('pv-option-'+i).setAttribute('aria-pressed',String(pvChoice===i));
-    }
+    const label=p&&[solarInverters.grid.name,solarInverters.hybrid.name,'Hybrid + 14.3 kWh battery'][p.option];
+    return `<small id="hm-pv-saved">${p?'Budget · '+label+' · '+(p.basis==='hired'?'Hired':'DIY')+' · '+cash(find('solar').price):''}</small>`;
   }
   function solarScope(g){
-    return `<p><b>${outdoorSite.solarSize(model.state.panels)}</b></p>
+    return `<button class="rp-back" data-project="backupBattery">Backup battery →</button>
       <p><a href="https://aikosolar.com/en/products/z-series/" target="_blank" rel="noopener">AIKO Z series</a> · 500 W. Black frame, back-contact cells. Confirm US listing, supply and exact fit before buying.</p>
-      <div class="rp-pv" role="group" aria-label="Solar estimates in USD" aria-live="polite">${pvOptions.map(([title,hint],i)=>`
-        <button id="hm-pv-option-${i}" data-pv-option="${i}"><b>${title}</b><b id="hm-pv-total-${i}"></b><small>${hint}</small></button>`).join('')}
-      </div>
       ${useEstimate('solar',g)}
       ${pvSaved()}
       <details class="rp-letter">
@@ -270,22 +266,22 @@
         <div class="rp-split">${pvCosts.map(([label],i)=>`<label>${label}<input type="number" data-pv-cost="${i}" min="0" max="99999999" required step=".01" value="${plan.pv[i]}"></label>`).join('')}</div>
         <p>Planning allowances, including a placeholder for AIKO pricing. Electrical parts include wiring and shutdown hardware. Site costs cover freight, tax, plans, permits and help from trades. Replace with local quotes.</p>
         <p>Excludes your labor, roof repairs, service upgrades and incentives. A <a href="https://solarwholesale.com/blog/solar-wholesale-diy-solar-kits-whats-in-the-box-how-per-watt-pricing-works-and-how-to-go-from-order-to-power-on/" target="_blank" rel="noopener">US DIY kit benchmark</a> is $1.50–$1.95/W before site costs. It uses other panels.</p>
-        <p>Price references only · <a href="https://www.portlandiaelectric.supply/products/eg4-12kpv-hybrid-inverter" target="_blank" rel="noopener">EG4 hybrid</a> and <a href="https://www.portlandiaelectric.supply/products/eg4-14-3-kwh-indoor-wallmount-lithium-lifepo4-battery-48v-280ah" target="_blank" rel="noopener">14.3 kWh battery</a>. Confirm inverter and battery compatibility, backup loads and runtime separately.</p>
+        <p>Price reference · <a href="https://www.portlandiaelectric.supply/products/eg4-12kpv-hybrid-inverter" target="_blank" rel="noopener">EG4 hybrid</a>. Confirm compatibility with any separate storage system.</p>
       </details>
       <p>For DIY, check local permit limits and get utility approval before purchasing equipment.</p>
       <button class="rp-back" data-project="garage-roof">Garage &amp; bonus insulation →</button>`;
   }
   function heatScope(){
-    return `<div class="rp-chips">${Object.keys(outdoorSite.systems).map((k,i)=>`<button data-system="${k}" aria-pressed="${k===model.state.system}">${['Current','One unit','Two units'][i]}</button>`).join('')}</div>
-      <div class="site-system">${outdoorSite.systemInfo(model.state.system)}</div>
+    return `<div class="site-system">${outdoorSite.systemInfo(model.state.system)}</div>
       <p><a href="https://www.chiltrix.com/how-it-works/" target="_blank" rel="noopener">Air-to-water · shared mode</a> · <a href="https://www.energystar.gov/products/energy_star_home_upgrade/clean_heating_cooling" target="_blank" rel="noopener">Cold-climate splits</a></p>
       <small>Verify winter capacity, backup power, freeze protection and hot water recovery.</small>`;
   }
   const woodArea=()=>plan.woodArea??model.upstairsArea();
-  function estimate(id,choice=upgrades.choice(id),dekton=model.state.dekton,{option=pvChoice,wallHungToilet=model.state.wallHungToilet,prxBench=model.state.prxBench}={}){
+  function estimate(id,choice=upgrades.choice(id),dekton=model.state.dekton,{wallHungToilet=model.state.wallHungToilet,prxBench=model.state.prxBench}={}){
     const planting=id==='privacy'||id==='wrap'?plantingEstimate(find(id)).run:null;
     const guide=renovationGuide(id,{choice,dekton,floor:choice,system:choice,laundry:choice,panels:model.state.panels,
-      kitchen:model.kitchens[choice],wardrobeFeet:model.suites[choice]?.wardrobeFeet,planting,option,wallHungToilet,prxBench,
+      batteryLocation:model.state.batteryLocation,inverterLocation:model.state.inverterLocation,
+      kitchen:model.kitchens[choice],wardrobeFeet:model.suites[choice]?.wardrobeFeet,planting,wallHungToilet,prxBench,
       area:id==='upstairs'?woodArea():plan.area,waste:id==='upstairs'?plan.woodWaste:plan.waste,
       plants:plan.plants,pv:plan.pv,edits:plan.edits[id]});
     return priceGuide(guide,plan.edits[id]);
@@ -309,13 +305,11 @@
         const sample=id!=='existing';
         return `<button data-floor="${id}" aria-pressed="${floor===id}">
           ${sample?`<canvas width="320" height="106" data-sample="${id}"></canvas>`:'<span class="rp-original">Before</span>'}
-          <b>${f.name}</b><small>${wood?woodLabel(f):f.note}</small>
+          <b>${f.name}</b><small>${wood?woodLabel(f):f.note}${sample?'<br>'+cash(f.price/f.caseFt)+'/ft²':''}</small>
           <span data-floor-total="${id}">${sample?upgrades.price(project,id):'View original floors'}</span>
         </button>`;
       }).join('')}</div>`;
     if(wood)return `${samples}
-      <a class="rp-back" href="https://www.homedepot.com/p/${selected.product}" target="_blank" rel="noopener">${selected.name} ↗</a>
-      <small>${selected.thickness} thick · ${cash(selected.price/selected.caseFt)}/ft² retail</small>
       <div class="rp-chips rp-floor-views">
         <button data-view="bedrooms">Whole floor ↗</button><button data-view="bedrooms/primary">Primary ↗</button>
         <button data-view="bedrooms/hall">Hall ↗</button><button data-view="bedrooms/bedroom4">Office ↗</button>
@@ -350,8 +344,7 @@
     }).join('');
   }
   function floorReferences(){
-    return `<details class="rp-letter"><summary>Tile prices &amp; installation references</summary>
-      <p>Retail examples per case. <a href="https://www.homedepot.com/p/337962082">Oak</a> $33.62 / 13.09 ft² · <a href="https://www.homedepot.com/p/333630567">terrazzo</a> $114.68 / 15.21 ft² · <a href="https://www.homedepot.com/p/317210997">stars</a> $127.62 / 10.88 ft². Walnut ($60 / 13.09 ft²) and parquet ($72 / 12 ft²) are allowances. Verify actual case coverage and pattern compatibility.</p>
+    return `<details class="rp-letter"><summary>Tile supplies &amp; installation references</summary>
       <p>$6–12/ft² for setting. Removal, preparation and membrane labour are separate here. Deduct any bundled charges.</p>
       <p>Check <a href="https://www.epa.gov/asbestos/protect-your-family-exposures-asbestos">old flooring hazards</a>, <a href="https://www.ceramictilefoundation.org/blog/floor-or-wall-flat-enough-for-large-format-tile">flatness</a>, <a href="https://assets.schluter.com/asset/570120892212/document_943vbnqrgt3ol0fc95n9ofe057/ditra-installation-handbook-2025.pdf?content-disposition=inline#page=19">DITRA assemblies and coverage</a>. Mortar use varies by trowel and tile back. Grout assumes roughly 3/16″ joints and 3/8″ depth.</p>
       <p>Price checks · DITRA <a href="https://www.homedepot.com/p/100199338">323 ft²</a> and <a href="https://www.homedepot.com/p/100143471">54 ft²</a> · <a href="https://www.lowes.com/pd/Schluter-Systems-All-Set-White-Thinset-Tile-Mortar-50-lb/5000281363">thinset</a> · <a href="https://www.homedepot.com/p/202753913">grout</a> · <a href="https://www.homedepot.com/p/100192445">edge trim</a> · <a href="https://www.homedepot.com/p/202602435">reducers</a>.</p>
@@ -372,7 +365,8 @@
     </button>`;
   }
   function diagrams(id,portrait=false){
-    return stepDiagrams(id,{portrait,choice:upgrades.choice(id),option:pvChoice,
+    return stepDiagrams(id,{portrait,choice:upgrades.choice(id),
+      batteryLocation:model.state.batteryLocation,
       spacing:model.state.spacing,stoveHeight:model.state.stoveHeight,wallHungToilet:model.state.wallHungToilet,prxBench:model.state.prxBench,
       slider:plan.windows[16].scheme+2});
   }
@@ -425,7 +419,6 @@
       });
     }
     for(const [k,v] of Object.entries(g.sums))by('sum-'+k).textContent=cash(v);
-    refreshSolar();
     page.querySelectorAll('[data-floor-total]:not([data-floor-total="existing"])').forEach(el=>{
       el.textContent=upgrades.price(active,el.dataset.floorTotal);
     });
@@ -439,7 +432,7 @@
     field.value=value;
     field.dispatchEvent(new Event('input',{bubbles:true}));
     if(active==='solar'){
-      plan.pvPick={n:model.state.panels,option:pvChoice,basis:which};
+      plan.pvPick={n:model.state.panels,option:upgrades.choice('solar')==='grid'?0:1,basis:which};
       by('pv-saved').outerHTML=pvSaved();save();
       return;
     }
@@ -454,14 +447,12 @@
       ${upgrades.config(r,true)}
       ${['soffits','ridgeVent'].includes(r.id)?'<a class="rp-back" href="https://basc.pnnl.gov/resource-guides/vented-versus-unvented-attic" target="_blank" rel="noopener">PNNL · Attic ventilation ↗</a>':''}
       ${r.id==='atticErv'?'<a class="rp-back" href="https://basc.pnnl.gov/home-improvement-expert/checklists/balanced-hrverv" target="_blank" rel="noopener">PNNL · Balanced ventilation ↗</a>':''}
-      ${r.id==='sauna'?'<a class="rp-back" href="https://heavenlyheatsaunas.com/products/box-sauna" target="_blank" rel="noopener">Heavenly Heat BOX ↗</a>':''}
-      ${r.id==='bonus'?'<a class="rp-back" href="https://prxperformance.com/products/profile-core-low-ceiling-squat-rack" target="_blank" rel="noopener">PRx CORE Low Ceiling ↗</a>':''}
-      ${r.id==='bonus'&&model.state.prxBench?'<a class="rp-back" href="https://prxperformance.com/products/profile-folding-bench" target="_blank" rel="noopener">PRx Profile Flat ↗</a>':''}
       ${r.id==='entry'?'<div class="rp-chips"><button data-view="main/entry">Entry ↗</button><button data-view="main/powder">Half bath ↗</button></div>':''}
       ${r.id==='removeChute'?'<div class="rp-chips"><button data-view="main/laundry">Laundry ↗</button><button data-view="bedrooms/primary">Primary bedroom ↗</button></div>':''}
       ${r.id==='flooring'||r.id==='upstairs'?floorScope(r.id):''}
       ${r===roof?roofScope():''}
       ${r.id==='solar'?solarScope(g):''}
+      ${r.id==='backupBattery'&&plan.pvPick?.option===2?'<small>The saved solar estimate already includes the 14.3 kWh battery.</small>':''}
       ${['privacy','wrap'].includes(r.id)?plantScope(r):r.id==='heat'?heatScope():''}
       ${r.id==='bonus'||r.id==='attic'?`<button class="rp-back" data-project="garage-roof">Garage &amp; bonus insulation · ${stages[roof.status]} →</button>`:''}
       ${r.id==='openings'?'<button class="rp-cta" id="hm-window-link">Review 18 openings →</button>':''}
@@ -476,7 +467,10 @@
       ${r===roof?`<small>Count only costs outside the attic estimate${find('attic').price===null?'':' ('+cash(find('attic').price)+')'}. Leave blank until quoted. Enter $0 if fully included.</small>`:''}
       <label class="rp-check"><input type="checkbox" data-include="${r.id}" ${r.included?'checked':''} ${r.status>=2?'disabled':''}> Include in 2027 budget</label>
       <label>Project notes<textarea rows="4" maxlength="1500" id="hm-project-note" placeholder="Decisions, contractor or next step…">${elText(r.note)}</textarea></label>
-      ${r.rooms.length===1?`<button class="rp-secondary" data-view="${r.rooms[0]}">Show in 3D ↗</button>`:''}`;
+      ${r.rooms.length===1?`<button class="rp-secondary" data-view="${projectView(r)}">Show in 3D ↗</button>`:''}`;
+  }
+  function projectView(r){
+    return r.id==='backupBattery'&&model.state.batteryLocation==='shed'?'outdoors/storage':r.rooms[0];
   }
   const picture='Picture window',casement='Inswing casement',double='Double casement · left fixed, right opens';
   const schedule=[
@@ -541,9 +535,9 @@
   }
   let previewId=0;
   function openingOptions(here){
-    const list=openingsFor(here);
-    if(!list.length)return '';
+    const local=openingsFor(here),list=local.length?local:openingsFor('house');
     const o=list.find(o=>o.id===previewId)||list[0],f=field(o);
+    previewId=o.id;
     const title=o=>o.name+(o.id<=16?' · #'+number(o.id):'');
     const selector=list.length===1?`<strong>${title(o)}</strong>`:
       `<select aria-label="Opening to preview" data-opening-picker>${list.map(item=>`<option value="${item.id}" ${item===o?'selected':''}>${title(item)}</option>`).join('')}</select>`;
@@ -661,7 +655,6 @@
     page.innerHTML=tab==='work'?work():tab==='budget'?budget():openings();
     page.querySelectorAll('canvas[data-sample]').forEach(tileSamples.sample);
     refreshEstimate();
-    refreshSolar();
     if(tab==='budget')balance();
     if(top)panel.scrollTop=0;
   }
@@ -707,13 +700,20 @@
   });
   const timeline=renovationTimeline({by,rows,upgrades,model,windowRequests});
   model.state.siding=!!plan.enabled.siding;
-  by('upgrades').addEventListener('change',e=>{
+  if(oldSolar===0)plan.preferred.solar='grid';
+  model.state.solarInverter=upgrades.choice('solar');
+  if(oldSolar===2){
+    plan.preferred.backupBattery='eg4';
+  }
+  for(const parent of [by('upgrades'),page])parent.addEventListener('change',e=>{
     if(!e.target.hasAttribute('data-opening-picker'))return;
     previewId=+e.target.value;
-    upgrades.refresh();
-    by('upgrades').querySelector('[data-opening-picker]')?.focus({preventScroll:true});
+    if(parent===page)refreshGuide();else upgrades.refresh();
+    parent.querySelector('[data-opening-picker]')?.focus({preventScroll:true});
   });
   syncOpenings();
+  if(saved?.enabled?.opener&&model.state.opener==='existing')upgrades.apply('opener','B4210');
+  if(oldSolar===2&&model.state.solar&&model.state.backupBattery==='existing')upgrades.apply('backupBattery','eg4');
   by('renovate').onclick=()=>{
     if(!root.hidden)return;
     if(lastRoom!==by('visit').value){tab='work';active='';opening=0;}
@@ -757,13 +757,6 @@
       const f=plan.windows[opening-1];
       if(d.scheme!==undefined&&f.scheme!==+d.scheme){f.scheme=+d.scheme;save();}
       render(false);preview();
-    }else if(d.pvOption!==undefined){
-      pvChoice=+d.pvOption;save();refreshGuide(true);
-      diagrams('solar').forEach((svg,i)=>page.querySelector('[data-drawing="'+i+'"]').innerHTML=svg);
-    }else if(d.system){
-      model.showYard('service',{system:d.system});render(false);
-    }else if(d.screen){
-      model.showYard(active==='wrap'?'front':'lot',{privacy:d.screen!=='off',wrap:d.screen==='wrap'});
     }else if(b.id==='hm-use-plants'){
       const r=find(active),{amount}=plantingEstimate(r);
       if(amount!==null){r.price=amount;save();render(false);}
@@ -771,7 +764,7 @@
       const fromYard=!!model.state.outdoors;
       show('work',d.project);
       const {rooms}=find(active);
-      if(rooms[0]!=='house'&&!upgrades.nearby(find(active))||fromYard&&rooms[0]==='house')roomView(rooms[0]);
+      if(rooms[0]!=='house'&&!upgrades.nearby(find(active))||fromYard&&rooms[0]==='house')roomView(projectView(find(active)));
     }else if(d.view){
       roomView(d.view);
       if(active==='flooring'){

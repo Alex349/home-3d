@@ -67,10 +67,12 @@
   const aliases={
     attic:'roof hvac furnace air handler ceiling vents registers ducts ductwork rafters insulation',
     'main/powder':'powder room guest bathroom half bath downstairs toilet',
+    'main/garage':'ev charger electric vehicle charging parking backup battery storage enphase inverter',
+    'outdoors/storage':'attached garage side shed battery enphase',
     'main/entry':'foyer front door built-in shoe bench coat hooks','main/dining':'dining room','main':'first floor 1st floor',
     'bedrooms':'second floor upstairs upper','bedrooms/bedroom3':'closet office murphy desk ps5','bedrooms/bedroom4':'office closet',
     'bedrooms/primary-suite':'master suite dressing closet wardrobe walk-in walk in',
-    'bonus':'gym sewing crafts studio rack prx folding bench heavenly heat box infrared eco sauna','basement':'utility room workshop workbench mechanical furnace erv water heater',
+    'bonus':'gym sewing crafts studio rack prx folding bench heavenly heat box infrared eco sauna','basement':'utility room workshop workbench mechanical furnace erv water heater solar inverter electrical panel',
     'outdoors/front':'driveway sliding front gate','outdoors/solar':'roof panels','outdoors/service':'heat pump air conditioners condensers',
     'outdoors/wells':'basement windows rear side family room well',
     'outdoors/side':'left slope garden path','outdoors/ramp':'right slope storage lean-to gate',

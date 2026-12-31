@@ -5,10 +5,41 @@ const dektonFinishes={
   sirius:{name:'Sirius',color:'#303631',rate:135}
 };
 
-function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,planting,plants,edits={},choice,kitchen,dekton='danae',wardrobeFeet=12,wallHungToilet=false,prxBench=false}){
+const garageOpeners={
+  B4210:{name:'Chamberlain B4210',detail:'¾ HP · dual lights',price:249,product:343535254},
+  B3010:{name:'Chamberlain B3010',detail:'½ HP · single light',price:229,product:336430699},
+  B5330:{name:'Chamberlain B5330',detail:'1 HP · camera',price:339,product:336430711}
+};
+const garageKeypad={name:'Chamberlain CH348 keypad',price:44.62,product:334376463};
+const equipment={
+  fan:{name:'Hunter Dempsey 44″ · 59244',price:199.99,product:300241335,match:'Price per fan. Verify the drop and blade clearance.'},
+  steel:{name:'Broan Glacier 30″ · BCSQ130SS',price:286.15,product:308016060,match:'Check cabinet fit and duct requirements.'},
+  black:{name:'Broan Glacier 30″ · BCDF130BLS',price:424,product:302792125,match:'Black stainless reference for the matte finish. Check fit.'},
+  erv:{name:'Broan B130E65RT',price:1159.82,product:'https://www.supplyhouse.com/Broan-B130E65RT-130-CFM-AI-Series-Energy-Recovery-Ventilator-w-Top-Ports-67-Efficiency'},
+  charger:{name:'Emporia Classic Level 2',price:449,product:'https://shop.emporiaenergy.com/products/emporia-ev-charger',match:'Charger only. Confirm connector and overhead hardware.'},
+  rack:{name:'PRx CORE Low Ceiling',price:749.99,product:'https://prxperformance.com/products/profile-core-low-ceiling-squat-rack'},
+  bench:{name:'PRx Profile Flat bench',price:499.99,product:'https://prxperformance.com/products/profile-folding-bench'},
+  sauna:{name:'Heavenly Heat BOX',price:3399,product:'https://heavenlyheatsaunas.com/products/box-sauna'},
+  softener:{name:'GE 40,200 grain · GXSH40V',price:497,product:203219780,match:'Size after testing water hardness.'},
+  paint:{name:'BEHR Premium Plus · 305001',price:43.98,product:202761530,match:'White semi-gloss, per gallon.'},
+  washer:{name:'GE Profile washer · PFW870SPVRS',price:1304.10,product:328425580},
+  dryer:{name:'GE Profile dryer · PFD87ESPVRS',price:1304.10,product:328425596},
+  tower:{name:'LG WashTower · WKHC252HBA',price:2599,product:328507711}
+};
+const solarInverters={hybrid:{name:'Hybrid inverter'},grid:{name:'Grid-tied inverter'}};
+const batterySizes={
+  single:{name:'5 kWh · 1 unit',count:1},
+  pair:{name:'10 kWh · 2 units',count:2},
+  trio:{name:'15 kWh · 3 units',count:3},
+  eg4:{name:'14.3 kWh · EG4',count:1}
+};
+
+function renovationGuide(id, {floor,area,waste,system,laundry,panels,pv,planting,plants,edits={},choice,kitchen,dekton='danae',wardrobeFeet=12,wallHungToilet=false,prxBench=false,batteryLocation,inverterLocation}){
   function guide(note,steps,materials,trades=[],labour=[]){
     return {note,steps,lines:[materials,trades,labour].flatMap((group,k)=>
-      group.map(([name,qty,rate,unit='lot',link])=>({name,qty,rate,unit,link,kind:['materials','trades','labour'][k]})))};
+      group.map(([name,qty,rate,unit='lot',link])=>({
+        name,qty,rate:rate?.price??rate,retail:rate?.product?rate:undefined,unit,link,kind:['materials','trades','labour'][k]
+      })))};
   }
   switch(id){
     case 'flooring':{
@@ -36,7 +67,7 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
         'Protect the floor through cure. Remove spacers and clips, clean the joints and grout the field. Use specified flexible sealant or profiles at movement joints.',
         'Clean haze, let the system cure for traffic and heavy loads, then refit trim and appliances. Test doors and save labelled spare tiles.'
       ],[
-        [f.name+' porcelain',cases,f.price,'cases','count'],
+        [f.name+' porcelain',cases,f,'cases','count'],
         ['Removal supplies & dust control',1,150],['Disposal & haul-off',1,385],
         ['Primer',2,42,'gal'],['Patch / leveller',Math.ceil(area/115),41,'bags'],
         [big,large,bigPrice,'rolls','count'],[small,short,smallPrice,'rolls','count'],
@@ -92,21 +123,21 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
       'Select quiet fixtures and compatible controls. Combine the work with upstairs wiring.',
       'Have an electrician verify supports, fit fan-rated boxes and install switches before attic sealing.',
       'Mount and test both fans with the electrician. Check vibration and touch up ceilings.'
-    ],[['Fans',2,165,'units'],['Rated supports',2,28,'sets'],['Switches & wiring',2,42,'sets'],['Patch supplies',1,25]],
+    ],[['Fans',2,equipment.fan,'units'],['Rated supports',2,28,'sets'],['Switches & wiring',2,42,'sets'],['Patch supplies',1,25]],
     [['Electrical & mounting',4,105,'hr']],[['Patch & paint',2,45,'hr']]);
     case 'hood':return guide('Existing wall route assumed. Allow separately for make-up air equipment if required.',[
       'Confirm the cooking position, cooktop specifications and cabinet dimensions before ordering the raised uppers.',
       'Have the installer verify the existing exterior path, hood sizing and make-up air needs.',
       'Order a compatible hood, transition and termination. Coordinate wiring and duct work while the wall is accessible.',
       'Have the installer fit and commission the hood. Check discharge, noise and controls, then finish surrounding trim.'
-    ],[choice==='black'?['Black hood insert',1,990,'unit']:['Hood insert',1,780,'unit'],['Duct, transition & cap',1,220],['Electrical supplies',1,80],['Cabinet infill',1,125]],
+    ],[choice==='black'?['Black hood insert',1,equipment.black,'unit']:['Hood insert',1,equipment.steel,'unit'],['Duct, transition & cap',1,220],['Electrical supplies',1,80],['Cabinet infill',1,125]],
     [['Mechanical & electrical',7,110,'hr']],[['Cabinet finishing',4,60,'hr']]);
     case 'erv':return guide('Uses the basement Broan concept. All four modeled paths need site verification.',[
-      'Review the model with an HVAC installer. Verify service space, airflow target and which duct is the return.',
-      'Trace two interior and two exterior paths. Check terminations, existing gas vents and wall access before ordering.',
+      'The ERV replaces the green shelf facing the furnace. Check the fit above the workbench, access to both units, airflow target and return duct with the installer.',
+      'Intake through the left pane beside the water heater. Exhaust left of the furnace. Verify the window elbow, hood heights and clearance from combustion vents.',
       'Have the installer mount the unit and complete approved ducts, weather sealing, power and controls before siding.',
       'Request measured supply and exhaust flows, blower interlock and combustion safety checks. Record filter access and maintenance dates.'
-    ],[['Broan B130E65RT',1,1290,'unit'],['Exterior insulated runs',2,125,'runs'],['Interior ducts & taps',2,85,'runs'],['Weather hoods',2,65,'units'],['Controls & mounting kit',1,190],['Seals & insulation',1,65]],
+    ],[['Broan B130E65RT',1,equipment.erv,'unit'],['Exterior insulated runs',2,125,'runs'],['Interior ducts & taps',2,85,'runs'],['Weather hoods',2,65,'units'],['Controls & mounting kit',1,190],['Seals & insulation',1,65]],
     [['HVAC & electrical',10,110,'hr'],['Balance & safety tests',1,275,'visit']],[['Access & patching',4,50,'hr']]);
     case 'atticErv':return guide('Second floor only · Dedicated ducts. Unit and attic temperature protection to be confirmed.',[
       'Have an HVAC designer size the upstairs ERV alongside the basement system. Check attic temperature limits, frost protection and filter access.',
@@ -130,6 +161,29 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
       'Check the end closures and roof finish with the roofer. Record the installed vent length.'
     ],[['Ridge vent',16,12,'ft'],['Cap shingles',1,95,'bundle'],['End closures & fasteners',1,60]],
     [['Roofing crew',8,95,'hr']],[['Ground prep & cleanup',2,45,'hr']]);
+    case 'backupBattery':{
+      const {name,count}=batterySizes[choice]||batterySizes.single;
+      const steps=[
+        'List essential circuits and desired backup hours. Have the installer check startup loads and expected runtime. Leave EV charging out unless sized for it.',
+        batteryLocation==='shed'?'Measure the shed with doors closed. Check structural support, clearances, temperature, dampness and fire separation with the installer and permitting office. Price any rebuild separately.':
+          'Mark the proposed battery positions on the garage brick wall. Have the installer check wall support, clearances, vehicle protection and access with both cars parked.',
+        'Request a quote for compatible backup controls and installation. Confirm solar compatibility, permits and electrical capacity with the licensed installer.',
+        'After inspection, have the installer simulate an outage, verify the selected circuits stay on and confirm the system returns to grid power.'
+      ];
+      if(choice==='eg4')return guide('Former solar add-on. Requires a compatible hybrid inverter. Enter a separate quote for installation and permits below.',steps,
+        [['EG4 · 14.3 kWh',1,3700,'unit','count'],['Backup equipment',1,1200,'lot','count']],
+        [['Installation & permits · enter quote',1,0,'job','count']]);
+      return guide(name+' · Enphase IQ Battery 5P for selected circuits. Installed estimate before incentives. Hardware and labor splits are illustrative. Panel or service upgrades are extra.',steps,
+        [['IQ Battery 5P · 5 kWh',count,4000,'units','count'],['Backup controller & equipment',1,3000,'lot','count']],
+        [['Battery installation',count,1000,'units','count'],['Integration, permits & commissioning',1,4000,'job','count']]);
+    }
+    case 'evCharger':return guide('One hardwired Level 2 charger with a ceiling drop by the garage door. The base estimate includes an electrician, circuit materials and routine permit fees. Overhead hardware and panel upgrades need separate quotes.',[
+      choice==='middle'?'Park both cars nose-first. Check cable reach from between the doors to each rear port and confirm the connector fits both cars.':
+        'Pull in nose-first. Check the reach from the outer edge of the bay to the rear charge port and confirm the connector fits your car.',
+      'Have a licensed electrician assess capacity at the basement panel, including planned loads. Confirm a circuit route and ask for a quote before closing the garage ceiling.',
+      'Confirm permits and have the electrician verify the ceiling mount, cable support and door travel before installing the dedicated circuit and charger.',
+      'After inspection, test charging at the rear port. Return the handle to its hanging position and check clearance through the full travel of both doors.'
+    ],[['Level 2 charger',1,equipment.charger,'unit']],[['Electrical installation, materials & permits',1,1250,'job']]);
     case 'garage-roof':
     case 'attic':{
       const garage=id==='garage-roof';
@@ -143,16 +197,17 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
       [['Assembly & air-seal review',1,275,'visit'],['Insulation crew',garage?14:16,78,'hr']],[['Prep & reinstatement',garage?10:6,50,'hr']]);
     }
     case 'solar':{
-      const [panel,mount,parts,site,grid,hybrid,battery,backup]=pv;
+      const [panel,mount,parts,site,grid,hybrid]=pv;
+      const inverter=solarInverters[choice]||solarInverters.hybrid;
       const fees=Math.round(site*50)/100;
-      return guide(panels+' panels · '+['Grid-tied','Hybrid inverter','Hybrid with battery'][option]+'. Site allowance split equally between fees and specialist work. Edit linked prices above. Excludes roof repairs and panel upgrades.',[
+      return guide(panels+' panels · '+inverter.name+'. Site allowance split equally between fees and specialist work. Edit linked prices above. Excludes roof repairs, storage and panel upgrades.',[
         'Check the garage roof, structure, shading and service capacity. Resolve roof repairs and mark the conduit route before insulation.',
-        'Choose the inverter and optional storage. Verify exact dimensions, equipment listings and a compatible design with the installer.',
+        'Have the installer check the inverter '+(inverterLocation==='garage'?'on the garage brick wall':'beside the basement panel')+' for working space, door swing, cooling, cable routing and compatibility with any storage system.',
         'Get the utility and permitting requirements in writing before purchasing. Confirm which portions you can handle.',
         'Coordinate approved roof attachments, weather protection and electrical installation with qualified trades.',
-        'Arrange inspection and permission to operate. Have the installer commission monitoring and any backup loads.'
-      ],[['Panels',panels,panel,'units','linked'],['Mounting',panels,mount,'sets','linked'],['Electrical parts',panels,parts,'sets','linked'],[option?'Hybrid inverter':'Grid inverter',1,option?hybrid:grid,'unit','linked'],
-        ...(option===2?[['Battery',1,battery,'unit','linked'],['Backup equipment',1,backup,'lot','linked']]:[]),['Site fees',1,fees,'lot','linked']],
+        'Arrange inspection and permission to operate. Have the installer commission production monitoring.'
+      ],[['Panels',panels,panel,'units','linked'],['Mounting',panels,mount,'sets','linked'],['Electrical parts',panels,parts,'sets','linked'],[inverter.name,1,choice==='grid'?grid:hybrid,'unit','linked'],
+        ['Site fees',1,fees,'lot','linked']],
       [['Site specialist share',1,Math.round((site-fees)*100)/100,'lot','linked']],[['Additional installer crew',panels,265,'panels','count'],['Coordination & logistics',8,65,'hr']]);
     }
     case 'siding':return guide('Localized repairs and stain. Measure exposed siding area. Excludes full replacement.',[
@@ -187,7 +242,7 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
       'Complete rough wiring for the desk, diffuse gym lighting and task light. Finish roof insulation and the casement before wall repair.',
       'Patch and paint. Check the subfloor and cork specification, acclimate as required and lay cork with the specified edge gaps.',
       (prxBench?'Have the rack and folding bench mounted and checked together.':'Have the rack anchored and checked.')+' Test the full upward fold. Add the mat, desk and sewing machine.'
-    ],[['PRx CORE Low Ceiling allowance',1,850,'rack'],...(prxBench?[['PRx folding bench · Profile Flat',1,499.99,'bench']]:[]),
+    ],[['PRx CORE Low Ceiling allowance',1,equipment.rack,'rack'],...(prxBench?[['PRx folding bench · Profile Flat',1,equipment.bench,'bench']]:[]),
       ['Backing, half wall & trim',1,520],['Cork',212,6.25,'ft²'],['Underlay & transitions',1,215],['Protective mat',1,165],['Sewing counter & storage',1,530],['Lights & dimming',1,390],['Paint & supplies',1,135]],
     [['Electrical',6,110,'hr'],['Stair protection & rack installation',10,85,'hr']],[['Cork & trim',192,3.75,'ft²'],['Paint & desk assembly',14,50,'hr']]);
     case 'sauna':return guide('BOX · 53.54″ × 34.25″ × 47.05″ planning envelope. Existing power assumed. Hired assembly is an allowance.',[
@@ -195,27 +250,30 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
       'Mark the footprint under the low eave. Check the wall gaps, sliding lid and door swing against the manual.',
       'Confirm the outlet and circuit meet the unit’s requirements. Keep the cord clear of the training area.',
       'Assemble the panels with a helper. Test the door, lid, vents and controls as directed in the manual.'
-    ],[['Heavenly Heat BOX infrared sauna',1,3399,'unit']],[],[['Delivery upstairs & assembly',4,55,'hr']]);
-    case 'opener':return guide('One garage door. Assumes existing power and a sound door.',[
+    ],[['Heavenly Heat BOX infrared sauna',1,equipment.sauna,'unit']],[],[['Delivery upstairs & assembly',4,55,'hr']]);
+    case 'opener':{
+      const kit=garageOpeners[choice]||garageOpeners.B4210;
+      return guide('One garage door. Existing power and a sound door assumed. The keypad is separate. Remove its cost if buying a bundle.',[
       'Measure clearance and door height. Have a door technician check balance and hardware before ordering.',
       'Choose a compatible opener and rail. Confirm the keypad, remotes and sensors in the box.',
       'Have the technician fit the drive and safety equipment. Keep spring and cable work with the technician.',
       'Witness the manufacturer’s reversal and sensor tests. Pair the keypad and record the manual release procedure.'
-    ],[['Opener, rail & sensors',1,295,'kit'],['Keypad',1,45,'unit'],['Hangers & fixings',1,35]],
+    ],[[kit.name,1,kit,'kit'],['Keypad',1,garageKeypad,'unit'],['Hangers & fixings',1,35]],
     [['Door technician',2.5,95,'hr']],[['Removal & setup help',1,45,'hr']]);
+    }
     case 'softener':return guide('Replace only if hardness testing and the existing equipment check justify it.',[
       'Test untreated and treated water. Record hardness and daily household demand.',
       'Check the current bypass, drain, outlet, appliance access and proposed ERV space with a plumber.',
       'Select capacity and compare regeneration and salt use. Confirm local discharge requirements.',
       'Have the plumber install and commission the unit. Retest hardness and document the settings and refill schedule.'
-    ],[['Softener & brine tank',1,1150,'set'],['Bypass, fittings & drain',1,210],['Hardness test',1,35],['Starter salt',3,10,'bags']],
+    ],[['Softener & brine tank',1,equipment.softener,'set'],['Bypass, fittings & drain',1,210],['Hardness test',1,35],['Starter salt',3,10,'bags']],
     [['Plumber',5,115,'hr']],[['Haul-away & cleanup',2,45,'hr']]);
     case 'paint':return guide('Small standalone refresh only. Skip if the upcoming guest bath scope includes this work.',[
       'Resolve damp spots, fan issues and the window repair. Check existing coatings before sanding.',
       'Measure paint area, test swatches in both lighting conditions and select a bathroom-rated finish.',
       'Remove accessories, protect fixtures and clean the walls. Patch, prime and allow to dry.',
       'Apply coats on the label schedule. Let the finish cure before steam exposure and refit the hardware.'
-    ],[['Primer',1,35,'gal'],['Bathroom paint',2,55,'gal'],['Patch & caulk',1,26],['Rollers, tape & covers',1,44]],[],[['Prep & paint',9,48,'hr']]);
+    ],[['Primer',1,35,'gal'],['Bathroom paint',2,equipment.paint,'gal'],['Patch & caulk',1,26],['Rollers, tape & covers',1,44]],[],[['Prep & paint',9,48,'hr']]);
     case 'fire':{
       if(choice==='freestanding'||choice==='arched'){
         const arch=choice==='arched';
@@ -291,7 +349,7 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
         lg?'Agree on condensate drainage, ventilation space and treatment of the old exhaust.':'Verify the dryer exhaust route and exterior termination. Check washer vent features on the exact model.',
         'Remove rear cabinets after disconnects. Complete service changes, wall repairs and the main-floor tile before delivery.',
         'Level the stack directly on the floor at the far left of the back wall. Test both doors, fill, drain, spin and drying.'
-      ],[...(lg?[['LG heat pump tower',1,2500,'set'],['Drain & duct closure',1,85]]:[['GE venting washer',1,1080,'unit'],['GE dryer',1,920,'unit'],['Stack kit & vent parts',1,155]]),
+      ],[...(lg?[['LG heat pump tower',1,equipment.tower,'set'],['Drain & duct closure',1,85]]:[['GE venting washer',1,equipment.washer,'unit'],['GE dryer',1,equipment.dryer,'unit'],['Stack kit & vent parts',1,155]]),
         ['Hoses, valves & pan',1,155],['Storage & touch-ups',1,390],['Delivery & haul-off',1,130]],
       [['Hookups & commissioning',5,105,'hr']],[['Cabinet removal & storage',8,55,'hr']]);
     }
@@ -331,7 +389,7 @@ function renovationGuide(id, {floor,area,waste,system,laundry,panels,option,pv,p
         (click?'Click the boards together over the specified underlay.':solid?'Fasten the oak or maple strips to an approved wood subfloor.':'Use the approved tongue-and-groove installation method for the subfloor.')+' Follow the product’s spacing and expansion requirements.',
         'Fit the stair nose and bathroom transitions. Refit baseboards, test the doors and save spare planks.'
       ],[
-        [f.name,cartons,f.price,'cartons','count'],['Carpet disposal',1,185],['Subfloor prep supplies',area,.32,'ft²','count'],
+        [f.name,cartons,f,'cartons','count'],['Carpet disposal',1,185],['Subfloor prep supplies',area,.32,'ft²','count'],
         [solid?'Fasteners & underlayment':click?'Underlay & joint supplies':'Bonding & installation supplies',area,solid?.48:click?.52:.85,'ft²','count'],
         ['Stair nose',1,115],['Bathroom transitions',2,55,'pieces'],['Baseboard supplies',1,175],['Tools & rental',1,solid?230:120]
       ],[],[['Carpet removal & prep',area,1.1,'ft²','count'],['Floor fitting',area,f.rate,'ft²','count'],['Baseboards & transitions',8,65,'hr']]);

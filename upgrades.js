@@ -20,6 +20,9 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     'oak-wall':['livingLayout',{oak:{name:'Oak panels & open shelves'}}],
     bonus:['bonusLayout',{studio:{name:'Cork, rack & sewing desk'}}],
     sauna:['sauna',{on:{name:'Infrared sauna'}}],
+    opener:['opener',garageOpeners],
+    evCharger:['evCharger',{left:{name:'Left bay'},middle:{name:'Middle'},right:{name:'Right bay'}}],
+    backupBattery:['backupBattery',batterySizes],
     laundry:['laundryLayout',{ge:{name:'GE Profile · vented'},lg:{name:'LG tower · ventless'}}],
     'laundry-storage':['laundryStorage',{on:{name:'Utility sink · 18″ cabinet'}}],
     removeChute:['removeChute',{on:{name:'Remove laundry chute'}}],
@@ -27,7 +30,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     soffits:['soffits',{on:{name:'Vented soffits'}}],
     ridgeVent:['ridgeVent',{on:{name:'Ridge vents'}}],
     atticErv:['atticErv',{on:{name:'Attic ERV'}}],
-    solar:['solar',{on:{name:outdoorSite.solarSize(state.panels)}}],
+    solar:['solar',solarInverters],
     privacy:['privacy',{on:{name:'Rear & sides'}}],wrap:['wrap',{on:{name:'Front extension'}}],
     gate:['gate',{closed:{name:'Closed'},open:{name:'Open'}}],
     erv:['erv',{on:{name:'Broan B130E65RT'}}]
@@ -43,7 +46,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     'garage-roof':['bonus/bonus-room','outdoors/solar'],family:['family/family-room'],
     soffits:['outdoors/lot','outdoors/front','outdoors/back'],ridgeVent:['outdoors/lot','outdoors/front','outdoors/back'],
     attic:['bedrooms'],atticErv:['bedrooms'],heat:['basement','attic'],air:['main/kitchen','basement'],
-    solar:['main/garage'],privacy:hedgeViews,wrap:hedgeViews,
+    solar:['main/garage','basement'],backupBattery:['outdoors/solar','outdoors/lot','outdoors/ramp','outdoors/storage'],privacy:hedgeViews,wrap:hedgeViews,
     exterior:['outdoors/patio','outdoors/front','outdoors/solar','outdoors/shed']
   };
   plan.basis=saved?.basis==='hired'?'hired':'diy';
@@ -87,6 +90,54 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
   const price=(id,v)=>amount(total(id,v));
   const title=r=>names[r.id]||r.name;
   const switchFor=r=>`<button type="button" role="switch" aria-checked="${on(r.id)}" aria-label="${title(r)}" data-up="${r.id}"></button>`;
+  function openerIcon(key){
+    const camera=key==='B5330',dual=key==='B4210';
+    return `<svg class="up-product-icon" viewBox="0 0 56 56" aria-hidden="true">
+      <rect width="56" height="56" rx="8" fill="#edf0ef"/>
+      <ellipse cx="27" cy="43" rx="19" ry="3" fill="#253d49" opacity=".1"/>
+      <path d="m34 20 19-8v3L34 24" fill="#74828a"/>
+      <path d="M6 23q0-3 5-5l17-5q4-1 9 1l8 4q4 2 4 5v9q0 3-4 4l-18 6q-3 1-7-1l-11-5q-3-1-3-5Z" fill="#273341"/>
+      <path d="M7 21 28 14q4-1 8 1l11 5-22 8Z" fill="#637483"/>
+      <path d="m25 28 23-8v11q0 3-3 4l-20 7Z" fill="${camera?'#202932':'#18518b'}"/>
+      <path d="m8 23 15 6v10L10 34q-2-1-2-4Z" fill="#fff6d4"/>
+      <path d="m28 30 9-3m-9 6 9-3m-9 6 6-2" stroke="#97adba" stroke-width="1.1"/>
+      ${dual?'<path d="M42 24l6-2v9q0 3-6 4Z" fill="#fff6d4"/>':''}
+      ${camera?'<circle cx="26" cy="41" r="5" fill="#131b25"/><circle cx="26" cy="41" r="2.6" fill="#7ac4eb"/><circle cx="26" cy="41" r="1.5" fill="#243645"/>':''}
+    </svg>`;
+  }
+  const productSymbols={
+    evCharger:'M15 14H8l-3 6v9l3 6h15l3-6V19l-3-5h-8m1 4-4 7h6l-4 6m1 4v3c0 9 18 9 18-1V25m-3-6h6v6h-6zM31 19v-4m4 4v-4',
+    fans:'M23 24a3 3 0 1 0 0-6 3 3 0 1 0 0 6M23 18l2-12 8 3-7 10m-1 4 10 8-6 6-6-13m-3-3L6 24V14l15 5',
+    erv:'M6 13h32v22H6zM10 13V8h5v5m4 0V8h5v5m4 0V8h5v5M10 21h11m-11 4h7m12-6h5v5h-5zM11 31h22',
+    bonus:'M10 37V8h4v29m17 0V8h4v29M6 37h12m9 0h12M6 20h33M6 16v8m33-8v8M14 9h17M13 34l7-11m12 11-7-11',
+    sauna:'M6 12h32v25H6zM6 12l5-4h22l5 4M12 37V17h13v20m-9-11v3m14-12v15m4-15v15',
+    softener:'M10 11q12-5 23 0v24q-11 4-23 0zM10 15q12 4 23 0m-18-5v3h9v-3zM14 21v11',
+    paint:'M10 18h24v18q-12 4-24 0zm0 5q12 4 24 0M11 18a11 10 0 0 1 22 0m-12 9q-6 7 0 7t0-7'
+  };
+  function productDetails(id,lines,full){
+    const products=lines.filter(l=>l.retail);
+    if(!products.length)return '';
+    if(!full){
+      if(!productSymbols[id])return '';
+      const {retail:f,unit,rate}=products[0];
+      return `<div class="up-product">
+        <svg class="up-product-icon" viewBox="0 0 44 44" aria-hidden="true"><path d="${productSymbols[id]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>${f.name}<small>${cash(f.price)}${unit==='gal'?' / gal':' each'}${rate!==f.price?' · Your rate '+cash(rate):''}</small></span>
+      </div>`;
+    }
+    return `<section class="up-sources" aria-label="Retail prices">
+      <div class="up-kicker">Retail prices · Dec 31, 2026</div>
+      ${products.map(({retail:f,rate})=>{
+        const url=typeof f.product==='number'?'https://www.homedepot.com/p/'+f.product:f.product;
+        const unit=f.caseFt?' / '+(f.type?'carton':'case'):'';
+        const note=[f.caseFt?f.caseFt+' ft² · '+cash(f.price/f.caseFt)+'/ft²':'',f.thickness?f.thickness+' thick':'',f.match,
+          rate!==f.price?'Your rate '+cash(rate)+unit:''].filter(Boolean).join(' · ');
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer">
+          <span>${f.label||f.name} ↗</span><b>${cash(f.price)}${unit}</b>${note?`<small>${note}</small>`:''}
+        </a>`;
+      }).join('')}
+    </section>`;
+  }
   function summary(work=false){
     const filtered=work?workSelected:selectedOnly;
     const selected=rows.filter(r=>on(r.id));
@@ -100,22 +151,29 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
   }
   function config(r,full=false){
     const {id}=r,v=choice(id),enabled=on(id);
-    const focus=r.rooms[0];
+    const focus=id==='backupBattery'&&state.batteryLocation==='shed'?'outdoors/storage':r.rooms[0];
     const options=variants[id]?.[1],kitchen=id==='kitchen';
     const hint=({openings:bid()?'Front door excluded.':'',wrap:'Includes the rear and side hedge.'})[id];
     function choices(group,items,current){
-      if(group==='gate')return `<div class="up-picks up-heights" role="group" aria-label="Gate position">
-        ${Object.entries(items).map(([key,item])=>`<button data-choice="gate" data-value="${key}" aria-pressed="${enabled&&current===key}">${item.name}</button>`).join('')}
-      </div>${enabled&&!full&&focus===location?'<button class="up-link" data-street>View from street ↗</button>':''}`;
+      if(group==='gate'||group==='evCharger')return `<div class="up-picks up-heights" role="group" aria-label="${group==='gate'?'Gate position':'Charger position from driveway'}">
+        ${Object.entries(items).map(([key,item])=>`<button data-choice="${group}" data-value="${key}" aria-pressed="${enabled&&current===key}">${item.name}</button>`).join('')}
+      </div>${group==='gate'&&enabled&&!full&&focus===location?'<button class="up-link" data-street>View from street ↗</button>':''}`;
       return `<div class="up-picks">${Object.entries(items).map(([value,item])=>{
-        const selected=enabled&&current===value;
+        const selected=(enabled||group==='opener')&&current===value;
+        if(group==='opener')return `<button data-choice="opener" data-value="${value}" aria-pressed="${selected}">
+          ${openerIcon(value)}<span>${item.name}<small>${item.detail}</small></span><b>${cash(item.price)}</b></button>`;
         const cost=group==='dekton'?total(id,v,value):total(id,value);
         const diff=Math.round(cost)-Math.round(total(id,v));
         const display=group==='dekton'&&enabled?(selected?'Selected':diff===0?'Same cost':(diff>0?'+':'−')+amount(Math.abs(diff))):amount(cost);
         const sample=group==='flooring'||group==='upstairs'?`<canvas data-sample="${value}" width="112" height="84"></canvas>`:
           item.color?`<i style="background:${item.color}"></i>`:'';
+        let detail='';
+        if(item.caseFt)detail=(group==='upstairs'?woodLabel(item):item.label)+' · '+cash(item.price/item.caseFt)+'/ft²';
+        if(group==='backupBattery')detail=value==='eg4'?(estimate(id,value).sums.trades?'Includes installation quote':'Equipment only'):'Enphase 5P · installed';
+        if(group==='hood')detail=equipment[value].name+' · '+cash(equipment[value].price);
+        if(group==='laundry')detail=value==='lg'?'WKHC252HBA · '+cash(equipment.tower.price):'Washer + dryer · '+cash(equipment.washer.price+equipment.dryer.price);
         return `<button data-choice="${group}" data-value="${value}" aria-pressed="${selected}">
-          ${sample}<span>${item.name}${group==='upstairs'?`<small>${woodLabel(item)}</small>`:''}</span><b>${display}</b></button>`;
+          ${sample}<span>${item.name}${detail?`<small>${detail}</small>`:''}</span><b>${display}</b></button>`;
       }).join('')}</div>`;
     }
     function addOn(key,tag,label,detail){
@@ -128,29 +186,54 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
         <button type="button" id="${control}" role="switch" aria-checked="${!!state[key]}" data-choice="${key}"></button>
       </div>`;
     }
-    const editable=options&&Object.keys(options).length>1&&!(full&&['flooring','upstairs','heat'].includes(id));
+    const editable=options&&Object.keys(options).length>1&&!(full&&['flooring','upstairs'].includes(id));
+    function placement(key,label,places){
+      return `<div class="up-kicker">${label}</div><div class="up-picks up-heights" role="group" aria-label="${label}">
+        ${Object.entries(places).map(([value,name])=>`<button data-choice="${key}" data-value="${value}" aria-pressed="${state[key]===value}">${name}</button>`).join('')}
+      </div>`;
+    }
     return `<div class="up-config">
       ${full?`<div class="up-enable"><b>${variants[id]||id==='openings'?'3D preview':'Include in comparison'}</b>${quote(id)?`<span>${price(id)} · Fixed quote</span>`:''}${switchFor(r)}</div>`:''}
-      ${id==='openings'&&!full?openingOptions(location):''}
+      ${id==='openings'?openingOptions(full?'house':location):''}
+      ${id==='solar'?`<div class="up-kicker">${outdoorSite.solarSize(state.panels)}</div>`:''}
       ${editable&&kitchen?'<div class="up-kicker">Layout · project total</div>':''}
+      ${id==='evCharger'?(v==='middle'?'<small>Between the doors · Charge either car, one at a time</small>':'<small>Ceiling drop near the doors · Bays as seen from the driveway</small>'):''}
+      ${id==='opener'?'<div class="up-kicker">Belt drive · opener price</div>':''}
       ${editable?choices(id,options,v):''}
+      ${id==='opener'?placement('openerBay','Door from driveway',{left:'Left bay',right:'Right bay'}):''}
+      ${id==='opener'&&enabled?'<button type="button" class="up-link" data-opener>Opener close-up ↗</button>':''}
+      ${full||productSymbols[id]?productDetails(id,estimate(id).lines,full):''}
+      ${id==='solar'?placement('inverterLocation','Inverter location',{panel:'Basement panel',garage:'Garage wall'}):''}
+      ${id==='solar'&&enabled?`<button type="button" class="up-link" data-inverter>${state.inverterLocation==='panel'?'Inverter &amp; panel':'Inverter'} close-up ↗</button>`:''}
+      ${id==='solar'&&!full?'<p>Storage is a separate Backup battery project.</p>':''}
+      ${id==='backupBattery'?placement('batteryLocation','Battery location',{garage:'Garage wall',shed:'Attached shed'}):''}
+      ${id==='backupBattery'&&state.batteryLocation==='shed'?`<p><b>Fit check</b> · ${v==='eg4'?'Indoor model. The old shed needs a dry, suitable enclosure.':'The shed is about 35″ deep. Enphase shows 36″ clear in front. Check door access and wall support.'} Shed work is extra.</p>`:''}
+      ${id==='backupBattery'&&v==='eg4'?`<p>Discontinued · allowance only. Requires a compatible hybrid inverter. ${full?'<a href="https://www.currentconnected.com/product/eg4-indoor-wallmount-48v-280ah-14-3kwh-lifepo4" target="_blank" rel="noopener noreferrer">EG4 listing ↗</a> · <a href="https://www.currentconnected.com/blog/EG4-28Ah-discontinued" target="_blank" rel="noopener noreferrer">Availability notice ↗</a>':''}</p>`:''}
+      ${full&&id==='backupBattery'&&v!=='eg4'?'<p><a href="https://www.altestore.com/products/enphase-iq-battery-5p-5kwh-ac-coupled-lfp-battery-iqbattery-5p-1p-na" target="_blank" rel="noopener noreferrer">IQ Battery 5P · $4,206.05 each ↗</a><br>Hardware only. The project uses an <a href="https://www.solar.com/learn/enphase-batteries/" target="_blank" rel="noopener noreferrer">installed estimate ↗</a>.</p>':''}
       ${id==='entry'?addOn('wallHungToilet','toilet','Wall-hung toilet','Concealed tank'):''}
       ${id==='bonus'?addOn('prxBench','bench','PRx folding bench','Profile Flat · 63″ reach'):''}
-      ${!full&&enabled&&(id==='privacy'||id==='wrap')?`<div class="up-planting">
+      ${id==='privacy'||id==='wrap'?`<div class="up-planting">
+        <div class="up-picks up-heights" role="group" aria-label="Hedge coverage">
+          <button data-choice="screen" data-value="off" aria-pressed="${!state.privacy}">Current</button>
+          <button data-choice="screen" data-value="privacy" aria-pressed="${state.privacy&&!state.wrap}">Rear &amp; sides</button>
+          <button data-choice="screen" data-value="wrap" aria-pressed="${state.wrap}">+ Front</button>
+        </div>
         <div class="up-picks up-heights" role="group" aria-label="Hedge height">
           <button data-choice="grown" data-value="new" aria-pressed="${!state.grown}">New · 5 ft</button>
           <button data-choice="grown" data-value="grown" aria-pressed="${state.grown}">Grown</button>
         </div>
         <label>Plant spacing
-          <select class="form-select" id="hm-spacing">${[3,3.5,4].map(n=>`<option value="${n}" ${n===state.spacing?'selected':''}>${n} ft</option>`).join('')}</select>
+          <select class="form-select" data-spacing id="hm-spacing${full?'-project':''}">${[3,3.5,4].map(n=>`<option value="${n}" ${n===state.spacing?'selected':''}>${n} ft</option>`).join('')}</select>
         </label>
-        <div class="site-key" aria-live="polite">${outdoorSite.counts(state)}</div>
+        ${!full&&enabled?`<div class="site-key" aria-live="polite">${outdoorSite.counts(state)}</div>`:''}
       </div>`:''}
       ${id==='solar'&&!full&&enabled?'<p>AIKO Z series · 500 W · Check ridge and vent clearance</p>':''}
       ${id==='fire'?`<div class="up-picks up-heights" role="group" aria-label="Stove glass height above floor">
         ${Object.entries(stoveHeights).map(([key,height])=>`<button data-choice="stoveHeight" data-value="${key}" aria-pressed="${state.stoveHeight===key}">${key==='low'?'Low':'Raised'} · ${height}″</button>`).join('')}
       </div>`:''}
       ${id==='fire'&&enabled?'<button type="button" class="up-link" data-stove>Stove close-up ↗</button>':''}
+      ${id==='evCharger'&&enabled?'<button type="button" class="up-link" data-charger>Charger close-up ↗</button>':''}
+      ${id==='backupBattery'&&enabled?'<button type="button" class="up-link" data-battery>Battery close-up ↗</button>':''}
       ${kitchen?`<div class="up-kicker">Dekton · counters &amp; bar${enabled?' · change':' · total'}</div>${choices('dekton',dektonFinishes,state.dekton)}
         <p>${model.kitchens[v].surface} ft² including cuts · <a href="https://www.cosentino.com/usa/colors/dekton/${state.dekton}/" target="_blank" rel="noopener">${dektonFinishes[state.dekton].name} sample ↗</a></p>`:''}
       ${hint&&(!full||editable)?`<p>${hint}</p>`:''}
@@ -200,7 +283,10 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     if(id==='siding')changes.siding=!!value;
     else if(variants[id]){
       if(id==='erv')changes.erv={...state.erv,show:!!value,trace:0,view:'overview'};
-      else if(['solar','sauna','entryBench','soffits','ridgeVent','atticErv','removeChute'].includes(id))changes[id]=!!value;
+      else if(id==='solar'){
+        changes.solar=!!value;
+        if(value)changes.solarInverter=value;
+      }else if(['sauna','entryBench','soffits','ridgeVent','atticErv','removeChute'].includes(id))changes[id]=!!value;
       else if(id==='laundry-storage'){
         changes.laundryStorage=!!value;
         if(value&&!on('laundry'))changes.laundryLayout=choice('laundry');
@@ -214,6 +300,7 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
   function apply(id,value,extra){
     if(variants[id]){
       plan.preferred[id]=value||choice(id);
+      if(id==='privacy'&&!value)extra={wrap:false};
       model.previewDesign({...designChange(id,value),...extra});
     }else{
       plan.enabled[id]=!!value;
@@ -228,9 +315,15 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     const d=b.dataset;
     if(d.jump)return roomView(d.jump);
     if('street' in d)return by('inside').click();
-    if('stove' in d){
+    if('stove' in d||'charger' in d||'opener' in d||'battery' in d||'inverter' in d){
       if(innerWidth<=700)by('panel-toggle').click();
-      return model.viewStove();
+      if('battery' in d||'inverter' in d){
+        if('battery' in d)model.viewBattery();else model.viewInverter();
+        location=by('visit').value;expanded='battery' in d?'backupBattery':'solar';
+        return;
+      }
+      if('opener' in d)return model.viewOpener();
+      return 'charger' in d?model.viewCharger():model.viewStove();
     }
     if(d.edit)return openProject(d.edit);
     if(d.options)expanded=expanded===d.options?'':d.options;
@@ -255,6 +348,13 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
       if(d.up==='gate'&&e.currentTarget===box)expanded=on('gate')?'':'gate';
       apply(d.up,on(d.up)?null:choice(d.up)??true);
     }
+    else if(d.choice==='openerBay')apply('opener',choice('opener'),{openerBay:d.value});
+    else if(d.choice==='batteryLocation'||d.choice==='inverterLocation'){
+      const id=d.choice==='batteryLocation'?'backupBattery':'solar';
+      apply(id,choice(id),{[d.choice]:d.value});
+      location=by('visit').value;expanded=id;
+    }
+    else if(d.choice==='screen')model.previewDesign({privacy:d.value!=='off',wrap:d.value==='wrap'});
     else if(d.choice==='grown')model.previewDesign({grown:d.value==='grown'});
     else if(d.choice==='openings')chooseOpening(+d.window,d.value);
     else if(d.choice==='dekton')apply('kitchen',choice('kitchen'),{dekton:d.value});
@@ -279,9 +379,12 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     });
   }
   box.addEventListener('click',handle);
-  box.addEventListener('change',e=>{
-    if(e.target.id==='hm-spacing')model.previewDesign({spacing:+e.target.value});
-  });
   by('plan-page').addEventListener('click',handle);
+  for(const parent of [box,by('plan-page')])parent.addEventListener('change',e=>{
+    if(!e.target.hasAttribute('data-spacing'))return;
+    model.previewDesign({spacing:+e.target.value});
+    if(parent===box)refresh();else render(false);
+    parent.querySelector('[data-spacing]')?.focus({preventScroll:true});
+  });
   return {refresh,nearby,choice,config,switchFor,basis,price,summary,on,apply,title,designChange,get workSelected(){return workSelected;}};
 }
