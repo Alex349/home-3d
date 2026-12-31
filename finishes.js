@@ -116,6 +116,15 @@ function createFinishes(T,renderer,loader,status,scene){
     }
     return maps.get(key);
   }
+  function softContact(){
+    if(!maps.has('contact-soft')){
+      const c=canvas(96,96),fade=c.createRadialGradient(48,48,0,48,48,48);
+      for(const [pos,opacity] of [[0,.46],[.36,.33],[.67,.13],[1,0]])fade.addColorStop(pos,'rgba(255,255,255,'+opacity+')');
+      c.fillStyle=fade;c.fillRect(0,0,96,96);
+      maps.set('contact-soft',new T.CanvasTexture(c.canvas));
+    }
+    return new T.MeshBasicMaterial({map:maps.get('contact-soft'),color:0x2f1c20,transparent:true,depthWrite:false});
+  }
   function apply(m,ambient,sun,fill,photos){
     m.cork=m.carpet.clone();m.cork.name='cork';
     if(!photos){
@@ -213,5 +222,83 @@ function createFinishes(T,renderer,loader,status,scene){
     m.sheetMetal.color.multiplyScalar(1.45);
     m.glass.opacity=.37;m.glass.roughness=.13;
   }
-  return {replaces,apply,floorShading};
+  return {replaces,apply,floorShading,softContact};
+}
+
+function createDaylightPass(T,renderer){
+  const target=new T.WebGLRenderTarget(1,1,{samples:renderer.getPixelRatio()>1?0:4});
+  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
+  const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const uniforms={
+    colour:{value:target.texture},depth:{value:target.depthTexture},
+    pixel:{value:new T.Vector2()},extent:{value:new T.Vector2()},
+    planes:{value:new T.Vector2()},perspective:{value:false}
+  };
+  const material=new T.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,
+    vertexShader:`
+      varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform sampler2D colour,depth;
+      uniform vec2 pixel,extent,planes;
+      uniform bool perspective;
+      varying vec2 vUv;
+      vec3 viewPoint(vec2 uv){
+        float z=texture2D(depth,uv).r;
+        float d=perspective?planes.x*planes.y/mix(planes.y,planes.x,z):mix(planes.x,planes.y,z);
+        return vec3((uv*2.-1.)*extent*(perspective?d:1.),-d);
+      }
+      vec3 tangent(vec3 p,vec2 s){
+        vec3 a=viewPoint(vUv+s)-p,b=p-viewPoint(vUv-s);
+        return abs(a.z)<abs(b.z)?a:b;
+      }
+      void main(){
+        vec4 sampleColor=texture2D(colour,vUv);
+        if(sampleColor.a<.001){gl_FragColor=vec4(0.);return;}
+        vec3 p=viewPoint(vUv);
+        vec3 n=normalize(cross(tangent(p,vec2(pixel.x,0.)),tangent(p,vec2(0.,pixel.y))));
+        float scale=2.*extent.y*pixel.y*(perspective?-p.z:1.);
+        float reach=clamp(1.7/scale,6.,82.);
+        float a=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        vec2 dir=vec2(cos(a),sin(a));
+        float shade=0.;
+        for(int i=0;i<20;i++){
+          float t=(float(i)+.5)/20.;
+          vec3 delta=viewPoint(vUv+pixel*dir*(1.4+reach*t*t))-p;
+          float dist=max(.001,length(delta));
+          float alignment=(dot(n,delta)-.52*scale)/dist;
+          shade+=max(0.,alignment-.035)*max(0.,1.-dist/(reach*scale));
+          dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
+        }
+        vec3 c=sampleColor.rgb/sampleColor.a;
+        c*=1.-vec3(.97,1.,.92)*min(.7,shade*.19);
+        gl_FragColor=vec4(c,sampleColor.a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb*=gl_FragColor.a;
+      }`
+  });
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
+  post.add(quad);
+  function render(scene,camera){
+    const {width,height}=renderer.domElement;
+    target.setSize(width,height);
+    uniforms.pixel.value.set(1/width,1/height);
+    uniforms.extent.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+    uniforms.planes.value.set(camera.near,camera.far);
+    uniforms.perspective.value=!!camera.isPerspectiveCamera;
+    const planes=renderer.clippingPlanes;
+    try{
+      renderer.setRenderTarget(target);
+      renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      renderer.clippingPlanes=[];
+      renderer.render(post,screen);
+    }finally{
+      renderer.setRenderTarget(null);
+      renderer.clippingPlanes=planes;
+    }
+  }
+  return {render,dispose(){target.dispose();quad.geometry.dispose();material.dispose();}};
 }

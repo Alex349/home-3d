@@ -179,8 +179,8 @@
     const here=by('visit').value;
     const nearby=room=>here!=='house'&&(room===here||room.startsWith(here+'/')||here.startsWith('outdoors/')&&room.startsWith('outdoors/')||here==='bedrooms/primary-suite'&&room.startsWith('bedrooms/primary'));
     const filtered=upgrades.workSelected;
-    const projects=filtered?rows.filter(r=>upgrades.on(r.id)):rows;
-    const local=projects.filter(upgrades.nearby),localWindows=filtered?[]:schedule.filter(o=>nearby(whichWall(o.id).room));
+    const projects=filtered?timeline.selected():rows;
+    const local=filtered?[]:projects.filter(upgrades.nearby),localWindows=filtered?[]:schedule.filter(o=>nearby(whichWall(o.id).room));
     const current=rows.filter(r=>r.phase!==4);
     const done=current.filter(r=>r.status===3).length;
     return `<div id="hm-work-order"><div class="rp-head"><h2>${filtered?'Selected projects':'Work order'}</h2><span>2027 · ${done} of ${current.length} done</span></div>
@@ -524,9 +524,12 @@
     const {room,wall}=whichWall(o.id),{h,w}=field(o);
     return {room,wall,id:o.id,h,w,scheme,old:currentSize(o),existing:current};
   }
+  function windowRequests(enabled){
+    return schedule.map(o=>openingRequest(o,!enabled||field(o).current));
+  }
   function syncOpenings(){
     const enabled=plan.enabled.openings;
-    model.setOpenings(schedule.map(o=>openingRequest(o,!enabled||field(o).current)));
+    model.setOpenings(windowRequests(enabled));
   }
   function openingsFor(here){
     const outdoor={'outdoors/patio':[17],'outdoors/back':[17,6],'outdoors/front':[18],'outdoors/wells':[4,5]};
@@ -653,6 +656,7 @@
       <text x="${W/2}" y="${H+24}">${w}″ W</text><text transform="translate(${W+23},${H/2}) rotate(-90)">${h}″ H</text></g></g></svg>`;
   }
   function render(top=true){
+    timeline.refresh(!root.hidden);
     for(const t of ['work','openings','budget'])by(t+'-tab').setAttribute('aria-pressed',String(tab===t));
     page.innerHTML=tab==='work'?work():tab==='budget'?budget():openings();
     page.querySelectorAll('canvas[data-sample]').forEach(tileSamples.sample);
@@ -683,6 +687,7 @@
     }
     if(open){render();if(opening)preview();}
     else {
+      timeline.refresh(false);
       if(opening)closeOpening();
       upgrades.refresh();
       lastRoom=by('visit').value;
@@ -700,6 +705,8 @@
     },
     openProject(id){show('work',id);toggle(true);}
   });
+  const timeline=renovationTimeline({by,rows,upgrades,model,windowRequests});
+  model.state.siding=!!plan.enabled.siding;
   by('upgrades').addEventListener('change',e=>{
     if(!e.target.hasAttribute('data-opening-picker'))return;
     previewId=+e.target.value;

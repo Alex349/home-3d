@@ -221,3 +221,71 @@
   #hm-planner .rp-basis strong{font-size:18px}
   #hm-planner .rp-samples small{font-size:11px}
 }
+/* Renovation playback sits outside the canvas, leaving its gestures intact. */
+#hm-timeline{
+  position:relative;grid-column:1/-1;justify-self:center;box-sizing:border-box;
+  width:min(850px,calc(100% - 36px));min-width:0;margin:6px 0 18px;
+  background:#fffffff5;border:1px solid #dbe3df;border-radius:16px;
+  box-shadow:0 5px 18px #193d3710; padding:12px 16px 9px;container-type:inline-size
+}
+#hm-timeline [hidden],#hm-timeline[hidden]{display:none!important}
+#hm-timeline .tl-controls{display:flex;align-items:center;gap:3px}
+#hm-timeline button{font:inherit;cursor:pointer;border:none;background:transparent;color:var(--primary);display:grid;place-items:center;border-radius:50%;padding:0}
+#hm-timeline .tl-controls button{flex:0 0 32px;height:32px}
+#hm-timeline button:hover{background:var(--accent)}
+#hm-timeline button:disabled{opacity:.32;cursor:default}
+#hm-timeline #hm-play{color:white;background:var(--primary);height:36px;flex-basis:36px}
+#hm-play:hover{filter:brightness(1.2)}
+#hm-timeline .tl-caption{margin:0 10px;flex:1;min-width:0;line-height:1.35}
+#hm-timeline .tl-caption>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hm-timeline .tl-caption small{color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums}
+#hm-timeline .tl-motion{display:flex;align-items:center;gap:7px;cursor:pointer;color:#23423d;padding:5px 3px;min-height:30px;font-size:13px}
+#hm-timeline .tl-motion input{appearance:none;cursor:pointer;width:32px;height:19px;border:none;background:#93a8a5;border-radius:14px;padding:3px;margin:0}
+#hm-timeline .tl-motion input:checked{background:var(--primary)}
+#hm-timeline .tl-motion input:before{content:"";display:block;border-radius:50%;background:white;width:13px;height:13px}
+#hm-timeline .tl-motion input:checked:before{translate:13px}
+#hm-timeline .tl-strip{position:relative;margin:8px 16px 0;height:54px}
+#hm-timeline .tl-markers{position:absolute;inset:0}
+#hm-timeline .tl-markers:before{content:"";position:absolute;bottom:10px;width:100%;height:3px;background:linear-gradient(90deg,#277b70 var(--progress),#d7e3df var(--progress))}
+#hm-timeline .tl-markers button{
+  position:absolute;top:0;translate:-50% 0;width:min(32px,calc((100cqw - 32px)/var(--count)));height:32px;
+  font-size:16px;background:#f1f4f2
+}
+#hm-timeline .tl-markers button:after{content:"";position:absolute;top:38px;width:9px;height:9px;background:#adc0bb;border-radius:50%;box-shadow:0 0 0 2px white}
+#hm-timeline .tl-markers .passed{background:#e3f1ed}
+#hm-timeline .passed:after{background:#277b70!important}
+#hm-timeline .tl-markers button:is(:hover,[aria-current]){background:#ffeac6;box-shadow:inset 0 0 0 1.5px #dd9436}
+#hm-timeline .tl-markers button[aria-current]:after{box-shadow:0 0 0 3px var(--primary),0 0 0 5px white;background:white}
+#hm-timeline #hm-sequence{position:absolute;bottom:0;left:-8px;padding:0;margin:0;width:calc(100% + 16px);height:23px;opacity:0;cursor:ew-resize;touch-action:none}
+#hm-timeline .tl-strip:has(input:focus-visible),#hm-timeline button:focus-visible,#hm-animate:focus-visible{outline:2px solid var(--ring);outline-offset:3px;border-radius:6px}
+#hm-timeline .tl-tip{position:absolute;max-width:90%;bottom:calc(100% + 5px);pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:#163e38;padding:5px 10px;border-radius:7px;box-shadow:0 3px 12px #1232}
+#hm-timeline .tl-markers button>*{margin:0;pointer-events:none;position:absolute}
+#hm-timeline .tl-markers button.minor{background:none;box-shadow:none}
+#hm-timeline .minor>*{visibility:hidden}
+#hm-timeline .minor:before{content:"";width:2px;height:9px;background:#9ab5ad}
+#hm-timeline .dense button:not(.minor){background:none;box-shadow:none}
+#hm-timeline .dense [aria-current]>*{padding:3px;background:#ffeac6;border-radius:50%}
+#hm-timeline .dense button:after{width:5px;height:5px;top:40px}
+@media(max-width:900px){
+  #hm-timeline{grid-row:4;width:100%;margin:5px 0 0;padding:5px 7px 2px;border-radius:12px}
+  #hm-timeline .tl-strip{margin-top:1px}
+  #hm-timeline .tl-controls button{flex-basis:28px}
+  #hm-timeline .tl-caption{margin:0 4px}
+  #hm-timeline .tl-caption b{font-size:13px}
+  #hm-timeline .tl-caption small{font-size:11px}
+}
+@container (max-width:450px){
+  #hm-timeline .tl-motion{flex-direction:column-reverse;font-size:10px;gap:0;padding:1px}
+  #hm-timeline .tl-caption small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+@media(max-height:620px) and (max-width:900px){
+  #hm-timeline .tl-strip{height:44px}
+  #hm-timeline .tl-markers button{height:22px;font-size:14px}
+  #hm-timeline .tl-markers button:after{top:28px}
+  #hm-timeline .dense button:after{top:30px}
+}
+
+#home-model #hm-stage.tl-crew :is(#hm-labels,#hm-duct-labels,#hm-erv-guides){visibility:hidden}
+@media(max-width:540px){
+  #home-model main:has(#hm-end-preview:not([hidden])) #hm-labels{visibility:hidden}
+}

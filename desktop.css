@@ -136,6 +136,8 @@ html, html > body { height:100%; margin:0; padding:0; overflow:hidden; }
 #home-model .view-modes .btn {border:1px solid transparent}
 #home-model #hm-left {margin-left:8px}
 #home-model main #hm-stage {height:100%;min-height:0}
+#home-model.hm-daylight main {background:radial-gradient(ellipse at 34% 24%,#fff8e9,#e8eee7 57%,#c3d6d2)}
+#home-model.hm-daylight main:not(:has(#hm-inside[aria-pressed="true"])) canvas {filter:drop-shadow(4px 14px 12px #40323335)}
 #home-model #hm-stage.yard-eye {background:linear-gradient(#afcfe1,#f4f4e8 54%,#e2e8d7)}
 #home-model main:not(:has(#hm-inside[aria-pressed="true"])) canvas {filter:drop-shadow(0 11px 10px #564a361c)}
 #home-model #hm-stage[aria-busy="true"] canvas {filter:none}

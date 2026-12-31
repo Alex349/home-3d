@@ -55,6 +55,7 @@
 <script defer src="step-diagrams.js"></script>
 <script defer src="model.js"></script>
 <script defer src="upgrades.js"></script>
+<script defer src="timeline.js"></script>
 <script defer src="planner.js"></script>
 </head>
 <body>
@@ -302,7 +303,8 @@
     </div>
   </div>
   <div id="hm-display">
-    <label class="form-check"><input class="form-check-input" id="hm-cut" type="checkbox" checked><span class="form-check-label">Cutaway interiors</span></label>
+    <label class="form-check"><input class="form-check-input" id="hm-daylight" type="checkbox" aria-controls="hm-stage"><span class="form-check-label">Soft daylight</span></label>
+    <label class="form-check" id="hm-cut-label"><input class="form-check-input" id="hm-cut" type="checkbox" checked><span class="form-check-label">Cutaway interiors</span></label>
     <label class="form-check" id="hm-spread-label"><input class="form-check-input" id="hm-spread" type="checkbox"><span class="form-check-label">Exploded view</span></label>
   </div>
   </section>
@@ -335,6 +337,7 @@
     <div id="hm-loading" class="text-small text-muted">Loading 3D model…</div>
     <div id="hm-feedback" role="status"></div>
   </div>
+  <section id="hm-timeline" aria-label="Renovation timeline" hidden></section>
 
 </main>
   <p class="sr-only" id="hm-description">Approximate architectural model from five floor plans, with typical 8-foot ceilings and a sloped bonus-room ceiling. Select Primary Suite on the bedroom level to see the bedroom, bath and dressing closet together. Arrange furniture lets you place, rotate and resize beds, nightstands and dressers. In the whole-house view, Exploded view separates the levels and reassembles them when unchecked.</p>

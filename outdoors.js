@@ -697,7 +697,8 @@ const outdoorSite=(()=>{
         }
         for(let col=0;col<5;col++){
           const x=left+width/2+col*(width+gap);
-          place(box(0,0,width,length,depth,'pvEdge'),x,d,1/3+depth/2);
+          const rim=box(0,0,width,length,depth,'pvEdge');
+          place(rim,x,d,1/3+depth/2);
           const face=mesh(new T.PlaneGeometry(width-.08,length-.08),'pvGlass');
           face.userData.solarPanel=true;
           place(face,x,d,1/3+depth+.003,pitch-Math.PI/2);

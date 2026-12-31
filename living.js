@@ -293,6 +293,12 @@ function loungeChair({T,arrange,cylinder,finish,m,detail},id,x,z,angle){
 
 function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,arrange,state,photoMaps,wallAt,detail,evening}){
   group.name='Living room · oak wall & shelving';
+  function contact(parent,x,z,w,d){
+    if(!m.softContact)return;
+    const patch=new T.Mesh(new T.PlaneGeometry(w,d),m.softContact);
+    patch.position.set(x,.105,z);patch.rotation.x=-Math.PI/2;
+    patch.raycast=()=>{};parent.add(patch);
+  }
   const finish=livingFinish(m);
   if(!m.sandstone)finish('sandstone','paintWhite','#ecdac2');
   finish('teak','wood',m.wood.map?'#e7a973':'#b06b3c');
@@ -403,7 +409,7 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
   function wallSofa(x,z){
     const wood=finish('darkWalnut','wood',m.wood.map?'#684134':'#492b23');
     wood.roughness=.68;
-    finish('charcoalCloth','linen','#454e49').roughness=.7;
+    finish('charcoalCloth','linen',state.softDaylightEnabled&&!evening?'#416556':'#454e49').roughness=.7;
     const s=arrange(x,z,Math.PI,g=>{
       const shell=new T.Shape();
       shell.moveTo(-3.09,.67);shell.lineTo(3.09,.67);
@@ -452,6 +458,7 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
       }
     });
     s.name='Three-seat sofa';
+    contact(s,.7,0,4.5,9.6);
     floorShade?.edge({x,z:z-3.48},{x,z:z+3.48},2.9);
   }
   function swivel(x,z,angle,key,small=false){
@@ -464,6 +471,7 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
     });
     if(small)chair.scale.set(1,1,.91);
     chair.name='Swivel chair';
+    contact(chair,0,0,3.6,3.6);
   }
   finish('leather','iron','#292523').roughness=.49;
   finish('welt','iron','#151414').roughness=.38;
@@ -518,14 +526,17 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
       }
     });
     chair.name='Eames Lounge Chair';
+    contact(chair,0,-.16,4.6,4.8);
     if(footrest){
       const foot=arrange(x+3.05*Math.sin(angle),z+3.05*Math.cos(angle),angle,()=>{
         base(4,1.01);shell(.966,0,2.167,1.73,.075,.14);
       });
       foot.name='Eames ottoman';
+      contact(foot,0,0,3.64,3.36);
     }
   }
   function pouf(x,z,key){
+    contact(group,x,z,2.5,2.5);
     cylinder(x,z,.68,.17,'walnut',.044);
     cylinder(x,z,.77,1.21,key,.184).name='Pouf';
     cylinder(x,z,.782,.031,'book',1.346);
@@ -536,6 +547,7 @@ function furnishLiving({T,group,box,cylinder,pipe,fabric,materials:m,floorShade,
     for(const border of [z+.19,z+d-.19])box(x+.11,border,w-.22,.045,.008,'eucalyptus',.092);
   }
   function coffee(x,z,r){
+    contact(group,x,z,r*2.65,r*2.65);
     cylinder(x,z,.85,1.03,'walnut',.095);
     cylinder(x,z,r,.145,'walnut',1.125).receiveShadow=true;
     stack(x-.12,1.27,z+.58,2);

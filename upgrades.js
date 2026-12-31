@@ -195,10 +195,10 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
       (whole&&!selectedOnly?quick:list.length?list.map(row).join(''):'<p class="up-empty">'+(selectedOnly?'Switch on a project to compare costs.':'No projects here. Choose another room or browse all projects.')+'</p>');
     box.querySelectorAll('canvas[data-sample]').forEach(tileSamples.sample);
   }
-  function apply(id,value,extra){
+  function designChange(id,value){
     const changes={};
-    if(variants[id]){
-      plan.preferred[id]=value||choice(id);
+    if(id==='siding')changes.siding=!!value;
+    else if(variants[id]){
       if(id==='erv')changes.erv={...state.erv,show:!!value,trace:0,view:'overview'};
       else if(['solar','sauna','entryBench','soffits','ridgeVent','atticErv','removeChute'].includes(id))changes[id]=!!value;
       else if(id==='laundry-storage'){
@@ -208,10 +208,16 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
         changes[id]=!!value;
         if(id==='wrap'&&value)changes.privacy=true;
       }else changes[variants[id][0]]=value||(id==='heat'?'gas':'existing');
-      Object.assign(changes,extra);
-      model.previewDesign(changes);
+    }
+    return changes;
+  }
+  function apply(id,value,extra){
+    if(variants[id]){
+      plan.preferred[id]=value||choice(id);
+      model.previewDesign({...designChange(id,value),...extra});
     }else{
       plan.enabled[id]=!!value;
+      if(id==='siding')model.previewDesign(designChange(id,value));
       if(id==='openings')syncOpenings();
     }
     save();
@@ -277,5 +283,5 @@ function roomUpgrades({by,model,rows,plan,saved,save,estimate,cash,openProject,r
     if(e.target.id==='hm-spacing')model.previewDesign({spacing:+e.target.value});
   });
   by('plan-page').addEventListener('click',handle);
-  return {refresh,nearby,choice,config,switchFor,basis,price,summary,on,apply,get workSelected(){return workSelected;}};
+  return {refresh,nearby,choice,config,switchFor,basis,price,summary,on,apply,title,designChange,get workSelected(){return workSelected;}};
 }
